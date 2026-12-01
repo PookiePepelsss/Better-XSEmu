@@ -193,7 +193,7 @@ protected:
             const QSizeF fit = QSizeF(m_logo.size()).scaled(box.size(), Qt::KeepAspectRatio);
             p.drawPixmap(QRectF(box.left(), box.bottom() - fit.height(), fit.width(), fit.height()), m_logo, QRectF(m_logo.rect()));
         } else {
-            const QFont tf = Theme::font(26, 600, -0.02);
+            const QFont tf = Theme::font(26, 500);
             p.setFont(tf);
             p.setPen(art ? QColor(Qt::white) : c.text);
             p.drawText(titleRect, Qt::AlignLeft | Qt::AlignVCenter, QFontMetrics(tf).elidedText(m_title, Qt::ElideRight, int(textW)));
@@ -278,12 +278,12 @@ public:
     {
         auto* trailing = new QWidget;
         m_trailing->setContentsMargins(0, 0, 0, 0);
-        m_trailing->setSpacing(10);
+        m_trailing->setSpacing(12);
         trailing->setLayout(m_trailing);
         addHeaderWidget(trailing);
         auto* rows = new QWidget;
         rows->setLayout(m_grid);
-        m_grid->setContentsMargins(18, 0, 18, 0);
+        m_grid->setContentsMargins(20, 0, 20, 0);
         m_grid->setHorizontalSpacing(12);
         m_grid->setVerticalSpacing(0);
         m_grid->setColumnStretch(1, 1);
@@ -381,7 +381,7 @@ private:
         m_grid->addWidget(caption, e.gridRow, 0, Qt::AlignVCenter);
         m_grid->addWidget(e.value, e.gridRow, 1, align | Qt::AlignVCenter);
         if (e.below) {
-            e.below->setContentsMargins(0, 0, 0, 10);
+            e.below->setContentsMargins(0, 0, 0, 12);
             m_grid->setRowMinimumHeight(e.gridRow + 1, 0);
             m_grid->addWidget(e.below, e.gridRow + 1, 1);
         }
@@ -596,7 +596,7 @@ GameDetailsPage::GameDetailsPage(Services& services, QWidget* parent)
     auto* own = new QWidget;
     auto* oh = new QHBoxLayout(own);
     oh->setContentsMargins(0, 0, 0, 0);
-    oh->setSpacing(10);
+    oh->setSpacing(12);
     m_ownProfile->setObjectName(QStringLiteral("ownRunProfile"));
     oh->addWidget(m_ownProfile);
     auto* ownCaption = new Label(QStringLiteral("Use a custom run profile for this game"), Label::Style::Small);
@@ -640,9 +640,9 @@ GameDetailsPage::GameDetailsPage(Services& services, QWidget* parent)
         if (m_s.covers.canLookUp())
             findArt = menu.addAction(QStringLiteral("Refresh artwork"));
         menu.addSeparator();
-        QAction* share = menu.addAction(QStringLiteral("Share settings..."));
+        QAction* share = menu.addAction(QStringLiteral("Share settings…"));
         QAction* paste = menu.addAction(QStringLiteral("Paste settings code\tCtrl+Shift+V"));
-        QAction* importFile = menu.addAction(QStringLiteral("Import settings file..."));
+        QAction* importFile = menu.addAction(QStringLiteral("Import settings file…"));
         QAction* chosen = menu.exec(m_more->mapToGlobal(QPoint(0, m_more->height() + 4)));
         if (chosen == share)
             SettingsShare::openForGame(window(), m_s, m_game.titleId());
@@ -1058,7 +1058,8 @@ void GameDetailsPage::refreshOverrides()
          {defaultIsS ? QStringLiteral("Default (S)") : QStringLiteral("Default (X)"), QStringLiteral("Series S"), QStringLiteral("Series X")},
          {QVariant(), QStringLiteral("lockhart"), QStringLiteral("anaconda")}, deviceDefault},
         {QStringLiteral("startIn"), QStringLiteral("Start in"), {QStringLiteral("Default"), QStringLiteral("Window"), QStringLiteral("Fullscreen")},
-         {QVariant(), QStringLiteral("window"), QStringLiteral("fullscreen")}, {}, true, false},
+         {QVariant(), QStringLiteral("window"), QStringLiteral("fullscreen")},
+         m_s.settings.startFullscreen() ? QStringLiteral("fullscreen") : QStringLiteral("window"), true},
         {QStringLiteral("overlay"), QStringLiteral("Overlay"), {QStringLiteral("Default"), QStringLiteral("On"), QStringLiteral("Off")},
          {QVariant(), true, false}, m_s.settings.overlayDefault(), true},
         {QStringLiteral("lowLatency"), QStringLiteral("Low latency"), {QStringLiteral("Default"), QStringLiteral("On"), QStringLiteral("Off")},

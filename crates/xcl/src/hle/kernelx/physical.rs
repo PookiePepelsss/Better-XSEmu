@@ -1086,7 +1086,13 @@ pub unsafe extern "system" fn FreeTitlePhysicalPages(_p: HANDLE, n: usize, arr: 
         crate::alias::mapping_changed("physical pages are freed (XCL's view of them unmapped)", "FreeTitlePhysicalPages", b.view, b.count * PHYS_PAGE);
         lazy::unview(b.view);
         lazy::forget_fills(b.view, b.count * PHYS_PAGE);
-        USED.write().unwrap_or_else(|e| e.into_inner()).retain(|&h| h < b.view || h >= b.view + b.count * PHYS_PAGE);
+        // (the block's own pages only – every home is `view + k * PHYS_PAGE`, `home` – not a walk
+        // over every committed page of the process)
+        let mut used = USED.write().unwrap_or_else(|e| e.into_inner());
+        for k in 0..b.count {
+            used.remove(&(b.view + k * PHYS_PAGE));
+        }
+        drop(used);
         // (forgotten before it goes: once unmapped, the address may be another thread's)
         crate::memmap::released(b.view);
         mem::UnmapViewOfFile(mem::MEMORY_MAPPED_VIEW_ADDRESS { Value: b.view as *mut c_void });

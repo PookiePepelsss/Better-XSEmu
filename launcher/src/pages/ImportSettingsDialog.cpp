@@ -108,7 +108,7 @@ void showPreview(QWidget* window, Services& s, const SettingsProfile::Parsed& pa
     meta << (p.title.isEmpty() ? QStringLiteral("launcher defaults") : QStringLiteral("for %1").arg(p.title));
     b->addWidget(new Label(meta.join(QStringLiteral(" · ")), Label::Style::Caption, Theme::Role::Text3));
     if (!p.note.isEmpty()) {
-        b->addSpacing(10);
+        b->addSpacing(12);
         auto* note = new Label(QStringLiteral("\u201C%1\u201D").arg(p.note), Label::Style::Small, Theme::Role::Text);
         note->setWordWrap(true);
         b->addWidget(note);
@@ -116,7 +116,7 @@ void showPreview(QWidget* window, Services& s, const SettingsProfile::Parsed& pa
     b->addSpacing(16);
 
     auto* targetRow = new QHBoxLayout;
-    targetRow->setSpacing(10);
+    targetRow->setSpacing(12);
     targetRow->addWidget(new Label(QStringLiteral("Compare with"), Label::Style::Small, Theme::Role::Text2));
     auto* target = new SegmentedControl({QStringLiteral("This game"), QStringLiteral("Defaults")});
     target->setObjectName(QStringLiteral("importTarget"));
@@ -140,7 +140,7 @@ void showPreview(QWidget* window, Services& s, const SettingsProfile::Parsed& pa
     card->setObjectName(QStringLiteral("importDiff"));
     b->addWidget(card);
     auto* same = new Label({}, Label::Style::Caption, Theme::Role::Text3);
-    b->addSpacing(6);
+    b->addSpacing(8);
     b->addWidget(same);
     const QString notes = notesText(*in);
     if (!notes.isEmpty()) {

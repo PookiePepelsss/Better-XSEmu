@@ -49,7 +49,7 @@ QWidget* SettingsSections::about(Services& s)
 
     sec.caps(QStringLiteral("Version"));
     auto* copy = new Button(QStringLiteral("Copy version"), Button::Variant::Secondary, Button::Size::Small);
-    auto* choose = new Button(QStringLiteral("Choose..."), Button::Variant::Secondary, Button::Size::Small);
+    auto* choose = new Button(QStringLiteral("Choose…"), Button::Variant::Secondary, Button::Size::Small);
     choose->setObjectName(QStringLiteral("chooseEmulator"));
     SettingsKit::Row* emu = sec.row(QStringLiteral("Emulator"), {}, choose);
     emu->setObjectName(QStringLiteral("emulatorRow"));
@@ -99,7 +99,7 @@ QWidget* SettingsSections::about(Services& s)
         if (!executable)
             lines << QStringLiteral("Not found.");
         else if (!answer.found && *asking)
-            lines << QStringLiteral("Asking the emulator for its version...");
+            lines << QStringLiteral("Asking the emulator for its version…");
         else if (!answer.found && key == *asked)
             lines << QStringLiteral("It did not say which version it is, so the launcher will not start it.");
         else if (!answer.found)
@@ -152,7 +152,7 @@ QWidget* SettingsSections::about(Services& s)
     auto* links = new QWidget;
     auto* lh = new QHBoxLayout(links);
     lh->setContentsMargins(0, 16, 0, 0);
-    lh->setSpacing(6);
+    lh->setSpacing(8);
     const QList<QPair<QString, QString>> urls = {
         {QStringLiteral("GPL-3.0 licence"), QStringLiteral("https://www.gnu.org/licenses/gpl-3.0.html")},
         {QStringLiteral("Qt licence (LGPL-3.0)"), QStringLiteral("https://www.gnu.org/licenses/lgpl-3.0.html")},

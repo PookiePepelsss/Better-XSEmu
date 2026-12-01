@@ -67,9 +67,9 @@ void ChoiceCard::paintEvent(QPaintEvent*)
     p.drawText(QRectF(kTextX, kPad, tw, 20), Qt::AlignLeft | Qt::AlignVCenter, text());
     if (!m_tag.isEmpty()) {
         const int x = kTextX + p.fontMetrics().horizontalAdvance(text()) + 10;
-        p.setFont(Theme::font(11, 600, 0.06));
+        p.setFont(Theme::font(12, 500));
         p.setPen(c.accentText);
-        p.drawText(QRectF(x, kPad, tw, 20), Qt::AlignLeft | Qt::AlignVCenter, m_tag.toUpper());
+        p.drawText(QRectF(x, kPad, tw, 20), Qt::AlignLeft | Qt::AlignVCenter, m_tag);
     }
     qreal y = kPad + 24;
     p.setFont(Theme::font(Metrics::TextSm));

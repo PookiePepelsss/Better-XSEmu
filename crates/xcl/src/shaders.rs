@@ -857,10 +857,22 @@ fn precompile(input: &Input, limit: usize, windows: u32, split: Option<bool>, on
                 }
                 // a compute program as a title's pipeline translates it (`pso::console_to_dxil_in`):
                 // into the translation cache too, so the title does not translate it again
-                if sh.fssm.iter().any(|f| matches!(recomp::interface(&blob, &sh, f), Some(recomp::Mode::Compute(_)))) {
-                    match recomp::pso::console_to_dxil_in(&blob, recomp::pso::Stage::Compute, 0, split, windows) {
+                // a VS / PS too, as the title's pipeline translates it: its translation is cached (a
+                // rerun skips it) and its DXIL is the one the title looks up – translated here with
+                // default options, it re-translated every run into HLSL the title never asked for.
+                // shortcut: PS samplers counted from 0, as when the VS has none; a PS after a VS
+                // with samplers is still made by the title.
+                let whole = sh.fssm.iter().find_map(|f| match recomp::interface(&blob, &sh, f) {
+                    Some(recomp::Mode::Compute(_)) => Some((recomp::pso::Stage::Compute, split)),
+                    Some(recomp::Mode::Vertex(_)) => Some((recomp::pso::Stage::Vertex, graphics_split)),
+                    Some(recomp::Mode::Pixel(_)) => Some((recomp::pso::Stage::Pixel, graphics_split)),
+                    _ => None,
+                });
+                if let Some((stage, split)) = whole {
+                    match recomp::pso::console_to_dxil_in(&blob, stage, 0, split, windows) {
                         Ok(c) => {
-                            if let Some(p) = pipelines {
+                            // (only a compute program is a pipeline of its own)
+                            if let Some(p) = pipelines.filter(|_| matches!(stage, recomp::pso::Stage::Compute)) {
                                 p.make(&c);
                             }
                             compiled.fetch_add(1, Ordering::Relaxed)

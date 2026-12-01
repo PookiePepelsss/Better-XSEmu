@@ -80,7 +80,7 @@ public:
         m_pickable = s.runners.isRunnable(spec.id);
         setCursor(m_pickable ? Qt::PointingHandCursor : Qt::ArrowCursor);
         auto* h = new QHBoxLayout(this);
-        h->setContentsMargins(12, 10, 12, 10);
+        h->setContentsMargins(12, 12, 12, 12);
         h->setSpacing(12);
         h->addWidget(runnerIcon(spec, 30), 0, Qt::AlignTop);
         auto* mid = new QVBoxLayout;
@@ -279,7 +279,7 @@ QSize RunsWithSelector::sizeHint() const
 {
     const RunnerSpec* spec = m_s.runners.spec(runnerId());
     const int label = QFontMetrics(Theme::font(13)).horizontalAdvance(QStringLiteral("Runs with"));
-    const int name = QFontMetrics(Theme::font(14, 600)).horizontalAdvance(spec ? spec->name : QString());
+    const int name = QFontMetrics(Theme::font(14, 500)).horizontalAdvance(spec ? spec->name : QString());
     const QString tail = trailing();
     const int tailW = tail.isEmpty() ? 0 : 6 + QFontMetrics(Theme::font(12)).horizontalAdvance(tail);
     // the name and the "Default" tail end 8 px before the chevron, so neither runs under it; the
@@ -287,14 +287,10 @@ QSize RunsWithSelector::sizeHint() const
     return {label + 8 + 8 + 16 + 6 + name + tailW + 8 + 12 + 10 + 4, 28};
 }
 
-// The runner's glyph colour: the GPU vendor it is built for, else the quiet text colour.
-static QColor vendorColor(const RunnerSpec& spec)
+// The runner's glyph colour: the quiet text colour for every runner (vendor brand colours made
+// a second and third accent; the vendor is in the runner's name and recommendation instead).
+static QColor vendorColor(const RunnerSpec&)
 {
-    switch (spec.recommendFor) {
-    case RunnerSpec::Vendor::Nvidia: return QColor(0x76, 0xB9, 0x00);
-    case RunnerSpec::Vendor::Amd: return QColor(0xED, 0x4B, 0x4B);
-    case RunnerSpec::Vendor::Any: break;
-    }
     return Theme::color(Theme::Role::Text2);
 }
 
@@ -326,7 +322,7 @@ void RunsWithSelector::paintEvent(QPaintEvent*)
     else
         Icon::paint(p, QRectF(icon), QStringLiteral("runner-bold"), vendorColor(*spec), 15);
     x += 22;
-    p.setFont(Theme::font(14, 600));
+    p.setFont(Theme::font(14, 500));
     p.setPen(Theme::instance().isDark() ? QColor(Qt::white) : c.text);
     const int chevronLeft = int(box.right()) - 22;
     const QString tail = trailing();
@@ -374,11 +370,11 @@ void RunsWithSelector::openPicker()
     QWidget* win = window();
     auto* pop = new RunsWithPopover(win, this);
     auto* v = new QVBoxLayout(pop->card());
-    v->setContentsMargins(6, 14, 6, 10);
+    v->setContentsMargins(8, 16, 8, 12);
     v->setSpacing(2);
 
     auto* head = new QHBoxLayout;
-    head->setContentsMargins(12, 0, 12, 6);
+    head->setContentsMargins(12, 0, 12, 8);
     head->addWidget(new Label(QStringLiteral("Runs with"), Label::Style::Caps, Theme::Role::Text3));
     head->addStretch(1);
     head->addWidget(new IconView(QStringLiteral("chip"), Theme::Role::Text3, 12));
@@ -423,10 +419,10 @@ void RunsWithSelector::openPicker()
     auto* rule = new QFrame;
     rule->setFixedHeight(1);
     rule->setStyleSheet(QStringLiteral("background: %1;").arg(Theme::color(Theme::Role::Border).name(QColor::HexArgb)));
-    v->addSpacing(6);
+    v->addSpacing(8);
     v->addWidget(rule);
     auto* foot = new QHBoxLayout;
-    foot->setContentsMargins(12, 6, 6, 0);
+    foot->setContentsMargins(12, 8, 8, 0);
     auto* applies = new Label(QStringLiteral("Applies to %1 only.").arg(m_game.title()), Label::Style::Caption, Theme::Role::Text3);
     applies->setWordWrap(true);
     foot->addWidget(applies, 1);

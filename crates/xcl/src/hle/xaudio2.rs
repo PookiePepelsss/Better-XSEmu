@@ -1080,9 +1080,10 @@ unsafe fn submit_decoded_buffer(
         Ok(samples) if !samples.is_empty() => {
             let total_frames = (samples.len() / state.channels.max(1) as usize) as u32;
             clamp_regions(&mut nb, total_frames);
-            let mut bytes = Vec::with_capacity(samples.len() * 2);
-            for s in samples {
-                bytes.extend_from_slice(&s.to_le_bytes());
+            // sized once, filled in place (was a push per sample); exact, so boxing does not copy
+            let mut bytes = vec![0u8; samples.len() * 2];
+            for (d, s) in bytes.chunks_exact_mut(2).zip(&samples) {
+                d.copy_from_slice(&s.to_le_bytes());
             }
             if is_xma_voice {
                 XMA_BUFFERS_DECODED.fetch_add(1, Ordering::Relaxed);

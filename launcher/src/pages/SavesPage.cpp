@@ -72,7 +72,7 @@ public:
         auto* box = new QWidget;
         box->setFixedSize(34, 34);
         auto* bl = new QHBoxLayout(box);
-        bl->setContentsMargins(9, 9, 9, 9);
+        bl->setContentsMargins(8, 8, 8, 8);
         bl->addWidget(tile);
         box->setObjectName(QStringLiteral("tile"));
         m_tile = box;
@@ -199,7 +199,10 @@ QString SavesPage::runnerName(const QString& id) const
 void SavesPage::showEvent(QShowEvent* event)
 {
     QWidget::showEvent(event);
-    refresh();
+    // a tab switch back within a few seconds shows what was just scanned (Rescan still scans):
+    // each show rescanned and rebuilt every card
+    if (!m_scanned.isValid() || m_scanned.elapsed() > 5000)
+        refresh();
 }
 
 void SavesPage::refresh()
@@ -229,7 +232,11 @@ void SavesPage::refresh()
                 return;
             self->m_scanning = false;
             self->m_rescan->setEnabled(!self->m_busy);
+            self->m_scanned.start();
+            // one paint for the rebuilt cards, not a layout and paint per row taken and added
+            self->setUpdatesEnabled(false);
             self->render(inventory);
+            self->setUpdatesEnabled(true);
             if (std::exchange(self->m_rescanPending, false))
                 self->refresh();
         });
@@ -260,7 +267,7 @@ void SavesPage::render(const QList<Inventory>& inventory)
         };
         const auto note = [&](const QString& text, Theme::Role role) {
             auto* label = wrapped(text, Label::Style::Small, role);
-            label->setContentsMargins(16, 14, 16, 14);
+            label->setContentsMargins(16, 16, 16, 16);
             add(label);
         };
         if (!target.format)

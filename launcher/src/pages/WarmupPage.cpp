@@ -112,12 +112,14 @@ protected:
 
         // columns, right to left; the runner and result give way first on a narrow window
         const int pad = 20;
-        const int whenW = 96, tookW = 72, pipesW = 132;
-        int runnerW = 150, resultW = 210;
-        // the game keeps 170 px; the runner gives way first, then the result
-        const int room = width() - (2 * pad + whenW + tookW + pipesW) - 170;
+        // (sized to their longest text: "41,906 / 41,906", "3m 12s", "2 days ago")
+        const int whenW = 88, tookW = 64, pipesW = 112;
+        int runnerW = 170, resultW = 230;
+        // the game keeps 150 px; the result gives way first (it elides with its tone kept), then
+        // the runner – a runner cut to "XSEmu Core (le…" on every row said nothing
+        const int room = width() - (2 * pad + whenW + tookW + pipesW) - 150;
         if (room < runnerW + resultW) {
-            resultW = qBound(150, room - 110, 210);
+            resultW = qBound(150, room - runnerW, 230);
             runnerW = qMax(0, room - resultW);
             if (runnerW < 90)
                 runnerW = 0;
@@ -340,7 +342,7 @@ WarmupPage::WarmupPage(Services& services, QWidget* parent)
     m_runner->hide();
 
     auto* bh = new QHBoxLayout(m_banner);
-    bh->setContentsMargins(58, 16, 20, 16);
+    bh->setContentsMargins(56, 16, 20, 16);
     bh->setSpacing(16);
     auto* bt = new QVBoxLayout;
     bt->setSpacing(4);
@@ -361,7 +363,7 @@ WarmupPage::WarmupPage(Services& services, QWidget* parent)
     kept->setDotVisible(false);
     m_runsShell->addHeaderWidget(kept);
     m_runsShell->body()->addWidget(m_runs);
-    m_noRuns->setContentsMargins(20, 18, 20, 18);
+    m_noRuns->setContentsMargins(20, 20, 20, 20);
     m_noRuns->setWordWrap(true);
     m_runsShell->body()->addWidget(m_noRuns);
     page.content->addWidget(m_runsShell);
@@ -506,7 +508,7 @@ void WarmupPage::refresh()
     m_start->show();
     const bool unsupported = runner && !runner->supportsPrecache() && !active;
     m_start->setEnabled(cannot.isEmpty() && !active && !unsupported);
-    m_start->setText(active    ? (pr.runnerId.isEmpty() ? QStringLiteral("Warming up...") : QStringLiteral("Pre-caching..."))
+    m_start->setText(active    ? (pr.runnerId.isEmpty() ? QStringLiteral("Warming up…") : QStringLiteral("Pre-caching…"))
                      : unsupported ? QStringLiteral("Precaching unsupported")
                                    : (runner ? QStringLiteral("Start pre-cache") : QStringLiteral("Start warm-up")));
     m_start->setIconName(gameHolds ? QStringLiteral("lock") : QStringLiteral("bolt"));
@@ -566,7 +568,7 @@ void WarmupPage::refresh()
         m_block->setCount(QStringLiteral("%1 / %2").arg(Format::count(pr.done), Format::count(pr.total)));
         m_block->setFraction(pr.phaseFraction());
         m_block->setColumns(progressColumns);
-        m_cancel->setText(m_s.warmup.cancelRequested() ? QStringLiteral("Cancelling...") : QStringLiteral("Cancel"));
+        m_cancel->setText(m_s.warmup.cancelRequested() ? QStringLiteral("Cancelling…") : QStringLiteral("Cancel"));
         m_cancel->setEnabled(!m_s.warmup.cancelRequested());
         m_cancel->show();
         if (m_s.warmup.cancelRequested())
@@ -584,7 +586,7 @@ void WarmupPage::refresh()
         m_block->setColumnTone(int(progressColumns.size()) - 2, Theme::Role::Warning);
         const QString ram = pr.ramFreeMb ? QStringLiteral("Free RAM fell to %1, below the 1 GB floor. ").arg(ramText(*pr.ramFreeMb)) : QStringLiteral("Free RAM is below the 1 GB floor. ");
         m_block->setNote(ram + QStringLiteral("Compiles wait and continue on their own when memory frees; closing other apps helps. Finished pipelines are kept."));
-        m_cancel->setText(m_s.warmup.cancelRequested() ? QStringLiteral("Cancelling...") : QStringLiteral("Cancel"));
+        m_cancel->setText(m_s.warmup.cancelRequested() ? QStringLiteral("Cancelling…") : QStringLiteral("Cancel"));
         m_cancel->setEnabled(!m_s.warmup.cancelRequested());
         m_cancel->show();
         return;
@@ -839,7 +841,7 @@ void WarmupPage::refreshRunner(const RunnerSpec& spec, const Game& picked, bool 
         m_block->setNote(!m_s.warmup.cancelRequested() ? QStringLiteral("%1 runs in the background with no console window. XSEmu Core reads its progress; its output goes to the logs folder.").arg(spec.name)
                          : gentle                      ? QStringLiteral("%1 finishes the pipelines in flight, then stops.").arg(spec.name)
                                                        : QStringLiteral("Stopping %1.").arg(spec.name));
-        m_cancel->setText(m_s.warmup.cancelRequested() ? QStringLiteral("Cancelling...") : QStringLiteral("Cancel"));
+        m_cancel->setText(m_s.warmup.cancelRequested() ? QStringLiteral("Cancelling…") : QStringLiteral("Cancel"));
         m_cancel->setEnabled(!m_s.warmup.cancelRequested());
         m_cancel->show();
         m_showLog->show();

@@ -271,8 +271,12 @@ unsafe fn list_type(list: *mut c_void) -> D3D12_COMMAND_LIST_TYPE {
 }
 
 pub(super) fn tracked_list_type(list: *mut c_void) -> Option<D3D12_COMMAND_LIST_TYPE> {
-    LISTS.lock().unwrap().as_ref()?.get(&(list as usize))?.list_type
+    LIST_TYPES.read().unwrap_or_else(|e| e.into_inner()).get(&(list as usize)).copied()
 }
+
+/// `ListState::list_type` of every list that has one, read on every bind without `LISTS` (the
+/// lock every recording thread takes); written where `list_type` is (`on_create`, `on_release`).
+static LIST_TYPES: std::sync::LazyLock<std::sync::RwLock<HashMap<usize, D3D12_COMMAND_LIST_TYPE>>> = std::sync::LazyLock::new(Default::default);
 
 pub(super) unsafe fn transition(list: *mut c_void, res: usize, before: D3D12_RESOURCE_STATES, after: D3D12_RESOURCE_STATES) {
     super::residency::note_list_resources(list as usize, [res]);
@@ -396,10 +400,13 @@ impl PendingWait {
     unsafe fn read_value(&self) -> Option<u64> {
         // (as a copy, `memmap::title_words`: the title can unmap the page between a look at
         // it and the load)
+        // (into the stack: this runs up to 512 times in a spin on the submitting thread, and
+        // `title_words` made two Vecs each time)
         let addr = self.va as usize;
+        let mut b = [0u8; 8];
         match self.width {
-            4 => Some(crate::memmap::title_words(addr, 1)?[0] as u64),
-            8 => crate::memmap::title_words(addr, 2).map(|w| w[0] as u64 | (w[1] as u64) << 32),
+            4 => crate::memmap::read_exact(addr, &mut b[..4]).then(|| u32::from_le_bytes(b[..4].try_into().unwrap()) as u64),
+            8 => crate::memmap::read_exact(addr, &mut b).then(|| u64::from_le_bytes(b)),
             _ => None,
         }
     }
@@ -702,12 +709,16 @@ pub(super) unsafe fn note_render_targets(this: *mut c_void, n: u32, rtvs: *const
     let read_count = if single != 0 { num_targets.min(1) } else { num_targets } as usize;
     // SAFETY: `rtvs` is non-null whenever `read_count > 0`, and D3D12 requires at least 1
     // handle when `RTsSingleHandleToDescriptorRange != 0` or `num_targets` handles otherwise.
-    let handles = if read_count == 0 { Vec::new() } else { std::slice::from_raw_parts(rtvs, read_count).to_vec() };
+    let new = if read_count == 0 { &[][..] } else { std::slice::from_raw_parts(rtvs, read_count) };
     let d = dsv.as_ref().copied();
     let generation = d.and_then(|handle| super::depth_capture_views::note_bind(this as usize, handle, "dsv_om_bind"));
     with_bindings(this, |b| {
         b.depth_capture_dsv_generation = generation;
         b.lineage_om_valid = generation.is_some();
+        // the list's previous handles' Vec refilled: no allocation per OMSetRenderTargets
+        let mut handles = b.render_targets.take().map(|r| r.handles).unwrap_or_default();
+        handles.clear();
+        handles.extend_from_slice(new);
         b.render_targets = Some(RenderTargets { num_targets, handles, single, dsv: d });
     });
 }
@@ -1164,6 +1175,7 @@ pub unsafe fn on_create(list: *mut c_void, alloc: usize, pso: usize, ty: D3D12_C
             }
         }
         m.insert(key, ListState { allocator: alloc, list_type: Some(ty), bound_pso: pso, ..Default::default() });
+        LIST_TYPES.write().unwrap_or_else(|e| e.into_inner()).insert(key, ty);
         old
     };
     drop(old);
@@ -1187,6 +1199,7 @@ pub(super) fn on_release(list: usize) {
     super::title_textures::list_reset(list);
     super::depth_state::reset(list);
     let old = LISTS.lock().unwrap().as_mut().and_then(|m| m.remove(&list));
+    LIST_TYPES.write().unwrap_or_else(|e| e.into_inner()).remove(&list);
     if let Some(old) = old {
         old.trace_write64_end("released", list);
         if !old.pending_waits.is_empty() {
@@ -2406,7 +2419,9 @@ unsafe fn try_gpu_wait(queue: *mut c_void, w: &PendingWait, list_writes: &[(u64,
             if t0.elapsed() > Duration::from_secs(10) {
                 hard_stop(format!("single queue: a list was handed over whose Wait64BitValueX at {:#x} >= {:#x} no queue's lists have written after 10 s", w.va, w.value));
             }
-            std::thread::sleep(Duration::from_millis(1));
+            // fine steps first, as `wait_until_satisfied`: most handovers land within a few
+            // hundred µs, and a whole 1 ms per wait was a stall on the submitting thread
+            std::thread::sleep(if t0.elapsed() < Duration::from_millis(10) { Duration::from_micros(100) } else { Duration::from_millis(1) });
         }
         return GpuWaitOutcome::Handled;
     }
@@ -3409,7 +3424,12 @@ unsafe fn snapshot_render_targets(dev: &ID3D12Device, b: &mut Bindings) {
         let Ok(heap) = dev.CreateDescriptorHeap::<ID3D12DescriptorHeap>(&desc) else { return };
         let base = heap.GetCPUDescriptorHandleForHeapStart().ptr;
         let step = dev.GetDescriptorHandleIncrementSize(ty) as usize;
-        for i in 0..count as usize {
+        // contiguous targets: one copy for all of them
+        let contiguous = ty == D3D12_DESCRIPTOR_HEAP_TYPE_RTV && rt.single != 0;
+        if contiguous {
+            dev.CopyDescriptorsSimple(count, D3D12_CPU_DESCRIPTOR_HANDLE { ptr: base }, D3D12_CPU_DESCRIPTOR_HANDLE { ptr: rt.handles[0] }, ty);
+        }
+        for i in (0..count as usize).take_while(|_| !contiguous) {
             let src = match (ty == D3D12_DESCRIPTOR_HEAP_TYPE_DSV, rt.single != 0) {
                 (true, _) => rt.dsv.unwrap_or(0),
                 (false, true) => rt.handles[0] + i * step,
@@ -6218,6 +6238,7 @@ mod tests {
         assert_eq!(super::super::console_list::take_pending_for_test(0x111), vec![0x4444]);
 
         LISTS.lock().unwrap().as_mut().unwrap().remove(&key);
+        LIST_TYPES.write().unwrap().remove(&key);
         super::super::bind::remove_state_for_test(list);
     }
 

@@ -239,7 +239,7 @@ protected:
         p.setPen(pen);
         p.drawRoundedRect(r, 14, 14);
         Icon::paint(p, QRectF(r.center().x() - 12, r.center().y() - 36, 24, 24), QStringLiteral("folder"), c.accentText, 22);
-        p.setFont(Theme::font(14, 600));
+        p.setFont(Theme::font(14, 500));
         p.setPen(c.accentText);
         p.drawText(QRectF(r.left(), r.center().y() - 4, r.width(), 20), Qt::AlignCenter, QStringLiteral("Drop to add this folder to the library"));
     }
@@ -264,7 +264,7 @@ LibraryPage::LibraryPage(Services& services, QWidget* parent)
     , m_sort(new SortButton)
     , m_gridHost(new QWidget)
     , m_grid(new QGridLayout(m_gridHost))
-    , m_addTile(new CoverTile(CoverTile::Kind::AddGames))
+    , m_addTile(new CoverTile(CoverTile::Kind::AddGames, m_gridHost)) // (parented: shown before the grid takes it, it was a window of its own)
     , m_empty(new QWidget)
     , m_noResults(new QWidget)
     , m_noResultsTitle(new Label({}, Label::Style::SectionTitle))
@@ -323,7 +323,7 @@ LibraryPage::LibraryPage(Services& services, QWidget* parent)
     ev->addSpacing(24);
     auto* emptyAdd = new Button(QStringLiteral("Add games folder"), Button::Variant::Primary, Button::Size::Large, QStringLiteral("folder"));
     ev->addWidget(emptyAdd, 0, Qt::AlignHCenter);
-    ev->addSpacing(14);
+    ev->addSpacing(16);
     ev->addWidget(new Label(QStringLiteral("You can also drop a folder anywhere on this window"), Label::Style::Caption, Theme::Role::Text3), 0, Qt::AlignHCenter);
     page.content->addWidget(m_empty);
 
@@ -339,7 +339,7 @@ LibraryPage::LibraryPage(Services& services, QWidget* parent)
     nv->addWidget(searchTile, 0, Qt::AlignHCenter);
     nv->addSpacing(20);
     nv->addWidget(m_noResultsTitle, 0, Qt::AlignHCenter);
-    nv->addSpacing(10);
+    nv->addSpacing(12);
     auto* noText = new Label(QStringLiteral("Search looks at titles, publishers and folder names in your library. The game may be in a folder XSEmu Launcher doesn't scan yet."),
                              Label::Style::Body, Theme::Role::Text2);
     noText->setAlignment(Qt::AlignHCenter);
@@ -348,7 +348,7 @@ LibraryPage::LibraryPage(Services& services, QWidget* parent)
     nv->addLayout(centred(noText));
     nv->addSpacing(20);
     auto* noRow = new QHBoxLayout;
-    noRow->setSpacing(6);
+    noRow->setSpacing(8);
     noRow->addStretch(1);
     auto* clear = new Button(QStringLiteral("Clear search"), Button::Variant::Secondary, Button::Size::Small);
     auto* noAdd = new Button(QStringLiteral("Add games folder"), Button::Variant::Secondary, Button::Size::Small, QStringLiteral("folder"));

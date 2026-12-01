@@ -81,10 +81,10 @@ QWidget* SettingsSections::gameFolders(Services& s, std::function<void()> addFol
     sec.caps(QStringLiteral("Folders"));
     auto* list = new FolderList;
     sec.add(list);
-    auto* add = new Button(QStringLiteral("Add folder..."), Button::Variant::Secondary, Button::Size::Small);
+    auto* add = new Button(QStringLiteral("Add folder…"), Button::Variant::Secondary, Button::Size::Small);
     auto* addRow = new QWidget;
     auto* ah = new QHBoxLayout(addRow);
-    ah->setContentsMargins(0, 10, 0, 0);
+    ah->setContentsMargins(0, 12, 0, 0);
     ah->addWidget(add);
     ah->addStretch(1);
     sec.add(addRow);
@@ -114,7 +114,7 @@ QWidget* SettingsSections::gameFolders(Services& s, std::function<void()> addFol
             name->setFont(Theme::mono(12));
             text->addWidget(name);
             const bool exists = QDir(folder).exists();
-            const QString when = s.library.isScanning() ? QStringLiteral("scanning...") : QStringLiteral("scanned %1").arg(Format::ago(*scannedAt));
+            const QString when = s.library.isScanning() ? QStringLiteral("scanning…") : QStringLiteral("scanned %1").arg(Format::ago(*scannedAt));
             const QString facts = !exists ? QStringLiteral("folder not found")
                                 : count == 0 ? QStringLiteral("0 games · no MicrosoftGame.config found")
                                              : QStringLiteral("%1 · %2").arg(count == 1 ? QStringLiteral("1 game") : QStringLiteral("%1 games").arg(count), when);
@@ -159,11 +159,11 @@ QWidget* SettingsSections::gameFolders(Services& s, std::function<void()> addFol
     auto* runnersRow = new QWidget;
     runnersRow->setObjectName(QStringLiteral("runnersFolder"));
     auto* rh = new QHBoxLayout(runnersRow);
-    rh->setContentsMargins(0, 12, 0, 6);
+    rh->setContentsMargins(0, 12, 0, 8);
     rh->setSpacing(8);
     auto* runnersPath = new SettingsKit::PathField;
     auto* runnersReset = new Button(QStringLiteral("Use default"), Button::Variant::Ghost, Button::Size::Small);
-    auto* runnersChange = new Button(QStringLiteral("Change..."), Button::Variant::Secondary, Button::Size::Small);
+    auto* runnersChange = new Button(QStringLiteral("Change…"), Button::Variant::Secondary, Button::Size::Small);
     runnersChange->setObjectName(QStringLiteral("runnersFolderChange"));
     rh->addWidget(runnersPath, 1);
     rh->addWidget(runnersReset);
@@ -256,7 +256,7 @@ QWidget* SettingsSections::gameFolders(Services& s, std::function<void()> addFol
         req.setRawHeader("Authorization", "Bearer " + k.toUtf8());
         req.setTransferTimeout(10000);
         test->setEnabled(false);
-        result->setText(QStringLiteral("Asking SteamGridDB..."));
+        result->setText(QStringLiteral("Asking SteamGridDB…"));
         result->setRole(Theme::Role::Text3);
         result->show();
         QNetworkReply* reply = net->get(req);

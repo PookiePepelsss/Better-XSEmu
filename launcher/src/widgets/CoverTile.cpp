@@ -85,11 +85,11 @@ QRectF CoverTile::artRect() const
     return QRectF(Ring, Ring, ArtWidth, ArtHeight);
 }
 
-// The play button as painted: on the lifted art, grown in with the hover and over it a little more.
+// The play button as painted: on the art, grown in with the hover and over it a little more.
 QRectF CoverTile::playRect() const
 {
     const qreal hover = m_hoverT->value();
-    const QPointF centre = artRect().translated(0, m_kind == Kind::AddGames ? 0 : -3 * hover).center();
+    const QPointF centre = artRect().center();
     const qreal s = 0.85 + 0.15 * hover + 0.06 * m_playT->value();
     return QRectF(centre.x() - 24 * s, centre.y() - 24 * s, 48 * s, 48 * s);
 }
@@ -158,8 +158,8 @@ void CoverTile::paintEvent(QPaintEvent*)
     p.setRenderHint(QPainter::Antialiasing);
     p.setRenderHint(QPainter::SmoothPixmapTransform);
     const qreal hover = m_hoverT->value();
-    // the art lifts 3 px towards the pointer; the caption stays put
-    const QRectF a = artRect().translated(0, m_kind == Kind::AddGames ? 0 : -3 * hover);
+    // (hover shows as the shadow and ring below, not a lift: the art stays put)
+    const QRectF a = artRect();
     const qreal radius = 10;
 
     if (m_kind == Kind::AddGames) {
@@ -205,13 +205,25 @@ void CoverTile::paintEvent(QPaintEvent*)
     clip.addRoundedRect(a, radius, radius);
     if (m_kind == Kind::Art && !m_art.isNull()) {
         p.fillPath(clip.translated(0, 1), QColor(0, 0, 0, 0x14));
-        p.save();
-        p.setClipPath(clip);
-        p.fillRect(a, QColor(0x22, 0x22, 0x22));
-        const QSizeF scaled = QSizeF(m_art.size()).scaled(a.size(), Qt::KeepAspectRatioByExpanding);
-        const QRectF target(a.center().x() - scaled.width() / 2, a.center().y() - scaled.height() / 2, scaled.width(), scaled.height());
-        p.drawPixmap(target, m_art, QRectF(m_art.rect()));
-        p.restore();
+        const qreal dpr = devicePixelRatioF();
+        if (m_artCacheKey != m_art.cacheKey() || m_artCacheSize != a.size() || m_artCache.devicePixelRatioF() != dpr) {
+            m_artCache = QPixmap((a.size() * dpr).toSize());
+            m_artCache.setDevicePixelRatio(dpr);
+            m_artCache.fill(Qt::transparent);
+            QPainter cp(&m_artCache);
+            cp.setRenderHint(QPainter::Antialiasing);
+            cp.setRenderHint(QPainter::SmoothPixmapTransform);
+            const QRectF local(QPointF(0, 0), a.size());
+            QPainterPath round;
+            round.addRoundedRect(local, radius, radius);
+            cp.setClipPath(round);
+            cp.fillRect(local, QColor(0x22, 0x22, 0x22));
+            const QSizeF scaled = QSizeF(m_art.size()).scaled(local.size(), Qt::KeepAspectRatioByExpanding);
+            cp.drawPixmap(QRectF(local.center().x() - scaled.width() / 2, local.center().y() - scaled.height() / 2, scaled.width(), scaled.height()), m_art, QRectF(m_art.rect()));
+            m_artCacheKey = m_art.cacheKey();
+            m_artCacheSize = a.size();
+        }
+        p.drawPixmap(a.topLeft(), m_artCache);
         // a dim veil lifts as the tile is hovered, so the hovered cover reads brightest
         p.save();
         p.setClipPath(clip);
@@ -225,11 +237,11 @@ void CoverTile::paintEvent(QPaintEvent*)
         p.setPen(QPen(c.border, 1));
         p.setBrush(Qt::NoBrush);
         p.drawRoundedRect(a.adjusted(0.5, 0.5, -0.5, -0.5), radius - 0.5, radius - 0.5);
-        p.setFont(Theme::font(12, 500, 0.06));
+        p.setFont(Theme::font(12, 500));
         p.setPen(c.text3);
-        p.drawText(QRectF(a.left() + 16, a.top() + 16, a.width() - 32, 16), Qt::AlignLeft | Qt::AlignVCenter, QStringLiteral("NO COVER ART"));
+        p.drawText(QRectF(a.left() + 16, a.top() + 16, a.width() - 32, 16), Qt::AlignLeft | Qt::AlignVCenter, QStringLiteral("No cover art"));
         // title, bottom-aligned, wrapped
-        const QFont tf = Theme::font(22, 600, -0.02);
+        const QFont tf = Theme::font(22, 500);
         QTextLayout layout(m_title, tf);
         QTextOption opt;
         opt.setWrapMode(QTextOption::WordWrap);

@@ -217,14 +217,16 @@ fn plain_loads() -> bool {
     if let Some(on) = PLAIN_LOADS.get() {
         return on;
     }
-    std::env::var_os("XCL_RECOMP_NO_PLAIN_LOADS").is_none()
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("XCL_RECOMP_NO_PLAIN_LOADS").is_none())
 }
 
 /// `XCL_RECOMP_PLAIN_MEMORY`, a measurement only: no program's memory is `globallycoherent`, so a
 /// run shows what the qualifier costs on the GPU. A program that reads what another wave of its
 /// dispatch writes may then read old values.
 fn plain_memory() -> bool {
-    std::env::var_os("XCL_RECOMP_PLAIN_MEMORY").is_some()
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("XCL_RECOMP_PLAIN_MEMORY").is_some())
 }
 
 #[cfg(test)]
@@ -244,7 +246,8 @@ fn d16_half_bits() -> bool {
     if D16_HALF_BITS.get() {
         return true;
     }
-    std::env::var_os("XCL_RECOMP_D16_HALF_BITS").is_some()
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("XCL_RECOMP_D16_HALF_BITS").is_some())
 }
 
 /// The address before which a coherent program's loads cannot tell a coherent view of memory from
@@ -956,7 +959,8 @@ fn quad_reads() -> bool {
     if NO_QUAD_READS.get() {
         return false;
     }
-    std::env::var_os("XCL_RECOMP_NO_QUAD_READS").is_none()
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("XCL_RECOMP_NO_QUAD_READS").is_none())
 }
 
 #[cfg(test)]
@@ -970,7 +974,8 @@ fn page_groups() -> bool {
     if NO_PAGE_GROUPS.get() {
         return false;
     }
-    std::env::var_os("XCL_RECOMP_NO_PAGE_GROUPS").is_none()
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("XCL_RECOMP_NO_PAGE_GROUPS").is_none())
 }
 
 #[cfg(test)]
@@ -1223,7 +1228,8 @@ fn accessor_shrink() -> bool {
     if NO_ACCESSOR_SHRINK.get() {
         return false;
     }
-    std::env::var_os("XCL_RECOMP_NO_ACCESSOR_SHRINK").is_none()
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("XCL_RECOMP_NO_ACCESSOR_SHRINK").is_none())
 }
 
 #[cfg(test)]
@@ -1343,7 +1349,8 @@ pub(super) fn keep_pages() -> bool {
 /// pages, which made the world shaders 1 % larger for 3 % fewer calls.
 /// `XCL_RECOMP_NO_KEPT_PAGES_OUTLINED`: such a program keeps none.
 fn keep_pages_outlined() -> bool {
-    std::env::var_os("XCL_RECOMP_NO_KEPT_PAGES_OUTLINED").is_none()
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("XCL_RECOMP_NO_KEPT_PAGES_OUTLINED").is_none())
 }
 
 #[cfg(test)]
@@ -6196,7 +6203,7 @@ impl Em {
             } else if self.safe_barrier {
                 format!("xcl_lds[min((({at}) >> 2) & 8191u, XCL_LDS_TOP)]")
             } else {
-                format!("xcl_lds[(({at}) >> 2) & 8191u]")
+                format!("xcl_lds[(({at}) >> 2) & {}u]", self.lds_words() - 1)
             };
             if name == "ds_write_addtid_b32" {
                 let src = self.vreg(f("DATA0"));
@@ -6218,13 +6225,14 @@ impl Em {
         // split wave64 / safe_barrier: runtime state lives in the top of the LDS block
         let x64 = self.x64();
         let safe_bar = self.safe_barrier;
+        let mask = self.lds_words() - 1;
         let lds = |at: String| {
             if x64 {
                 format!("xcl_lds[min((({at}) >> 2) & 8191u, XCL_X_LDS_TOP)]")
             } else if safe_bar {
                 format!("xcl_lds[min((({at}) >> 2) & 8191u, XCL_LDS_TOP)]")
             } else {
-                format!("xcl_lds[(({at}) >> 2) & 8191u]")
+                format!("xcl_lds[(({at}) >> 2) & {mask}u]")
             }
         };
         let mut st = Vec::new();
@@ -6504,6 +6512,19 @@ impl Em {
 
     /// The console LDS block (`xcl_lds`) is declared before the split-wave64 prelude, which
     /// keeps its exchange in the top of it.
+    /// Words of `xcl_lds`: what a compute program allocates (`Options::lds_bytes`), rounded up to
+    /// a power of two with its top word free for `XCL_WT`, so a group that uses 2 KB no longer
+    /// reserves 32 KB on the host (fewer groups fit an SM for nothing). 8192 (the D3D12 limit,
+    /// as before) where the size is unknown or the block's top holds fixed words: the split
+    /// wave64 exchange (`x64_lds`) and the safe barrier's words (8187 …).
+    fn lds_words(&self) -> u32 {
+        let fixed_top = self.x64() || self.safe_barrier;
+        if !matches!(self.opt.mode, Mode::Compute(_)) || fixed_top || self.opt.lds_bytes == 0 {
+            return 8192;
+        }
+        (self.opt.lds_bytes.div_ceil(4) + 1).next_power_of_two().clamp(64, 8192)
+    }
+
     fn x64_lds(&self) -> bool {
         // geometry mode always has the LDS (the ES ring and the GS output)
         self.x64() && (self.uses_lds || matches!(self.opt.mode, Mode::Geometry(_)))
@@ -6875,7 +6896,7 @@ uint4 ld_raw(").unwrap();
                 let lanes = if self.opt.wave64 { 64 } else { 32 };
                 let packed = self.packed_compute();
                 if self.uses_lds && !self.x64_lds() {
-                    h.push_str("groupshared uint xcl_lds[8192]; // D3D12 limit: 32 KB (the console allows 64 KB)\n");
+                    let _ = writeln!(h, "groupshared uint xcl_lds[{}];", self.lds_words()); // (`lds_words`; 8192, the D3D12 limit, where unknown)
                 }
                 let [x, y, z] = cs.threads;
                 // split wave64: the same group in hardware wave32s (a console wave = two of them)
@@ -6894,7 +6915,7 @@ uint4 ld_raw(").unwrap();
                     // the waves take their threads (the console's LDS starts undefined; D3D12's
                     // 32 KB has no room for another word next to a full `xcl_lds`)
                     if self.uses_lds && !self.x64_lds() {
-                        h.push_str("#define XCL_WT xcl_lds[8191u]\n");
+                        let _ = writeln!(h, "#define XCL_WT xcl_lds[{}u]", self.lds_words() - 1);
                     } else {
                         h.push_str("groupshared uint xcl_wt;\n#define XCL_WT xcl_wt\n");
                     }

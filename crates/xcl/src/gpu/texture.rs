@@ -274,6 +274,7 @@ pub unsafe fn upload_batch(dev: &ID3D12Device, queue: &ID3D12CommandQueue, items
     if items.is_empty() {
         return Ok(Vec::new());
     }
+    drop_finished_zombies();
     let key = windows::core::Interface::as_raw(queue) as usize;
     let taken = UPLOADERS.lock().unwrap().as_mut().and_then(|m| m.remove(&key));
     let mut up = match taken {
@@ -338,15 +339,35 @@ pub unsafe fn upload_batch(dev: &ID3D12Device, queue: &ID3D12CommandQueue, items
     queue.Signal(&up.fence, up.value).map_err(|e| copy_error(fence::api_error(dev, "Signal", e)))?;
     if let Err(e) = fence::wait(&up.fence, up.value, dev, None, 10_000) {
         // the GPU may still read the upload buffer and run the list: they stay alive (a fresh
-        // uploader next time) – freeing them under the GPU removed the device
-        std::mem::forget(up);
+        // uploader next time) – freeing them under the GPU removed the device – until its fence
+        // passes (`drop_finished_zombies`; forgotten for good, they leaked each timeout, #28)
+        ZOMBIES.lock().unwrap_or_else(|e| e.into_inner()).push(up);
         return Err(copy_error(e));
     }
-    if up.staging.as_ref().is_some_and(|s| s.2 > STAGING_KEEP) {
+    // a larger buffer stays for the next large batch (making one cost 200 – 650 ms) when the
+    // idle sweep (`release_idle_staging`) will give it back; without the sweep it goes now
+    if !crate::hle::d3d12x::real::unload_unused() && up.staging.as_ref().is_some_and(|s| s.2 > STAGING_KEEP) {
         up.staging = None;
     }
     put_back(key, up);
     Ok(failed)
+}
+
+/// uploaders whose batch timed out, kept until the GPU is done with them
+static ZOMBIES: std::sync::Mutex<Vec<Uploader>> = std::sync::Mutex::new(Vec::new());
+
+/// Frees the timed-out uploaders the GPU has finished with (a removed device reports
+/// `u64::MAX`, so its uploaders go too).
+fn drop_finished_zombies() {
+    ZOMBIES.lock().unwrap_or_else(|e| e.into_inner()).retain(|u| unsafe { u.fence.GetCompletedValue() } < u.value);
+}
+
+/// The queue `queue` is gone: its uploader goes too (kept, it held up to `STAGING_KEEP` of upload
+/// buffer for the rest of the run, and a new queue at the same address took another device's).
+/// One in the map is between batches, its copies waited for, so nothing on the GPU reads it.
+pub fn forget_queue(queue: usize) {
+    let gone = UPLOADERS.lock().unwrap_or_else(|e| e.into_inner()).as_mut().and_then(|m| m.remove(&queue));
+    drop(gone); // (outside the lock: releasing D3D12 objects may take a while)
 }
 
 fn put_back(key: usize, up: Uploader) {

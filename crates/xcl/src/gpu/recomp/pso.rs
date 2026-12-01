@@ -462,6 +462,17 @@ fn within_outline_budget(blob: &[u8], program: &super::DecodedProgram<'_>, optio
     Ok((Compiled { dxil, samplers: t.static_samplers }, true))
 }
 
+/// The least DXIL any program compiles to: the container's header, signatures and hash alone.
+const DXIL_FLOOR: usize = 1024;
+
+/// Whether `packed_dxil_fallback` could pick the legacy form for `packed` bytes of DXIL at all:
+/// under the giant line and under `ratio` × the smallest legacy DXIL there is, it cannot – the
+/// legacy translation and compile made only to compare were a second cold compile of every
+/// small packed program on NVIDIA.
+fn legacy_compare_needed(packed: usize, ratio: usize, giant: usize) -> bool {
+    (giant != 0 && packed >= giant) || (ratio != 0 && packed > DXIL_FLOOR.saturating_mul(ratio))
+}
+
 fn packed_dxil_fallback(packed: usize, legacy: usize, ratio: usize, giant: usize) -> Option<&'static str> {
     if giant != 0 && packed >= giant && legacy < giant {
         Some("legacy-wave64: crossed driver giant threshold")
@@ -531,7 +542,7 @@ pub(super) fn compile_console_shader(blob: &[u8], stage: Stage, sampler_base: u3
                 (selected, outlined) = (Compiled { dxil, samplers: o.static_samplers }, true);
             }
         }
-        if compare_forms && (ratio != 0 || (giant != 0 && selected.dxil.len() >= giant)) {
+        if compare_forms && legacy_compare_needed(selected.dxil.len(), ratio, giant) {
             let emit_legacy = || {
                 let options = Options { legacy_compute_wave64: true, ..options.clone() };
                 within_outline_budget(blob, &program, &options, profile, budget).map(|(legacy, _)| legacy)
@@ -866,7 +877,8 @@ pub fn note_freed(entries: usize, bytes: usize) {
 }
 
 fn cache_allowed(stage: Stage, present: impl Fn(&str) -> bool) -> bool {
-    !["XCL_RECOMP_NO_STRUCTURED", "XCL_RECOMP_WHY", "XCL_X64_ALL_MASKS", "XCL_WAVE64_SPIN", "XCL_HLSL_COMMENTS", "XCL_DS_VALIDATE"]
+    // (switches that change the HLSL but are not in the translation identity: set, no cache)
+    !["XCL_RECOMP_NO_STRUCTURED", "XCL_RECOMP_WHY", "XCL_X64_ALL_MASKS", "XCL_WAVE64_SPIN", "XCL_HLSL_COMMENTS", "XCL_DS_VALIDATE", "XCL_SAFE_BARRIER"]
         .iter()
         .any(|name| present(name))
         && (stage != Stage::Pixel
@@ -935,7 +947,7 @@ fn with_console_code<R>(blob: &[u8], stage: Stage, sampler_base: u32, windows: u
             return Err("an FSPX (driver) container in a graphics slot".into());
         }
         let cs = super::CsInterface::from_rsrc2(f.threads, f.rsrc2);
-        return run(f.code, Options { mode: Mode::Compute(cs), wave64: super::detect_wave64(f.code), ..options }, "cs_6_6");
+        return run(f.code, Options { mode: Mode::Compute(cs), wave64: super::detect_wave64(f.code), lds_bytes: super::rsrc2_lds_bytes(f.rsrc2), ..options }, "cs_6_6");
     }
     let sh = xbox::parse(blob).ok_or("not a console shader container")?;
     // the hardware variant for this pipeline slot: VS (not the ES variant used with GS), PS
@@ -958,7 +970,12 @@ fn with_console_code<R>(blob: &[u8], stage: Stage, sampler_base: u32, windows: u
     };
     let p = f.programs.first().ok_or("FSSM without a program")?;
     let code = &f.data[p.offset..p.offset + p.len];
-    run(code, Options { mode, wave64: super::fssm_wave64(f, code), code_data: super::code_data(f, p), ..options }, profile)
+    // a compute program's LDS from its stage descriptor's COMPUTE_PGM_RSRC2 (+0x38)
+    let lds_bytes = match &mode {
+        Mode::Compute(_) => f.stages.first().and_then(|s| f.data.get(s.offset + 0x38..s.offset + 0x3C)).map_or(0, |b| super::rsrc2_lds_bytes(u32::from_le_bytes(b.try_into().unwrap()))),
+        _ => 0,
+    };
+    run(code, Options { mode, wave64: super::fssm_wave64(f, code), code_data: super::code_data(f, p), lds_bytes, ..options }, profile)
 }
 
 fn check_console_translation(blob: &[u8], t: super::Translation) -> Result<super::Translation, String> {
@@ -1060,12 +1077,13 @@ pub fn mesh_native_host_threads(threads: u32, wave64: bool) -> Option<(u32, u32)
     (waves * 32 <= 128).then_some((waves, waves * 32))
 }
 
-/// `XCL_MESH_MULTI_WAVE=1`: console mesh programs whose group spans more than one console wave as
-/// one host mesh shader (the host group is ceil(threads / 32) waves of 32). Off: they stay in two
-/// passes, as they always have. A group whose last console wave is only partly populated, or one
-/// over 128 host threads, stays in two passes either way (`mesh_native_host_threads`).
+/// Console mesh programs whose group spans more than one console wave as one host mesh shader
+/// (the host group is ceil(threads / 32) waves of 32): on by default – in two passes each call
+/// was a prepass, a full UAV barrier and a mesh pass. `XCL_MESH_MULTI_WAVE=0`: two passes, as
+/// before. A group whose last console wave is only partly populated, or one over 128 host
+/// threads, stays in two passes either way (`mesh_native_host_threads`).
 pub fn mesh_multi_wave() -> bool {
-    std::env::var("XCL_MESH_MULTI_WAVE").is_ok_and(|v| v.trim() == "1")
+    std::env::var("XCL_MESH_MULTI_WAVE").map_or(true, |v| v.trim() != "0")
 }
 
 /// Whether console mesh programs can be host mesh shaders on an adapter with this wave range, and
@@ -1257,6 +1275,22 @@ mod shader_cache_tests {
         assert!(packed_dxil_fallback(101, 10, 0, giant).is_none());
         assert!(packed_dxil_fallback(giant, giant - 1, 10, 0).is_none());
         assert!(packed_dxil_fallback(usize::MAX, usize::MAX / 2, 10, giant).is_none());
+    }
+
+    /// The legacy form is compared only where `packed_dxil_fallback` could pick it, given that no
+    /// DXIL is under `DXIL_FLOOR`.
+    #[test]
+    fn the_legacy_compare_runs_only_where_it_can_change_the_choice() {
+        let giant = crate::hle::d3d12x::real::GIANT_DXIL;
+        assert!(!legacy_compare_needed(10 * DXIL_FLOOR, 10, giant));
+        assert!(legacy_compare_needed(10 * DXIL_FLOOR + 1, 10, giant));
+        assert!(legacy_compare_needed(giant, 0, giant));
+        assert!(!legacy_compare_needed(giant - 1, 0, giant));
+        assert!(!legacy_compare_needed(usize::MAX, 0, 0));
+        // nothing it skips could have fallen back
+        for packed in [0, 1, DXIL_FLOOR, 10 * DXIL_FLOOR] {
+            assert!(packed_dxil_fallback(packed, DXIL_FLOOR, 10, giant).is_none());
+        }
     }
 
     #[test]

@@ -24,7 +24,7 @@ mod record_variant;
 
 pub use giant_helper::child as giant_helper_child;
 pub(crate) mod image_views;
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicBool, AtomicU64, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, Weak};
@@ -952,7 +952,7 @@ fn working_set_bytes() -> u64 {
 /// Not here: the 64 MiB in-RAM translation cache (`gpu::recomp::pso`'s `ShaderCache`, the DXIL of
 /// pipelines still being built). That file feeds the translator fingerprint
 /// (`XCL_TRANSLATOR_SOURCE_ID`, `crates/xcl/build.rs`), so freeing its entries is a rekey — held.
-pub(super) fn unload_unused() -> bool {
+pub(crate) fn unload_unused() -> bool {
     static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
     *ON.get_or_init(|| {
         let on = std::env::var("XCL_UNLOAD_UNUSED").map_or(true, |v| v.trim() != "0");
@@ -2341,6 +2341,12 @@ pub(super) unsafe extern "system" fn res_release(this: *mut c_void) -> u32 {
         if let Some(m) = TITLE_ADDRESS.lock().unwrap().as_mut() {
             m.remove(&(this as usize));
         }
+        // only what `texture_memory` reserved itself: the other title addresses are the title's
+        // own memory (a placed texture), which it frees
+        let owned = TEXTURE_MEMORY.lock().unwrap().remove(&(this as usize));
+        if let Some(p) = owned {
+            free_texture_memory(p);
+        }
         if let Some(block) = super::external_buffers::forget(this as usize) {
             super::sparse::release_owned_block(block);
         }
@@ -2723,6 +2729,7 @@ unsafe fn texture_memory(res: *mut c_void) -> Option<usize> {
         crate::hle::kernelx::lazy::mark(page, None);
     }
     note_title_address(res as usize, p);
+    TEXTURE_MEMORY.lock().unwrap().insert(res as usize, p);
     static N: AtomicU64 = AtomicU64::new(0);
     if N.fetch_add(1, Ordering::Relaxed) < 8 {
         crate::xlog_info!(
@@ -2734,6 +2741,22 @@ unsafe fn texture_memory(res: *mut c_void) -> Option<usize> {
         );
     }
     Some(p)
+}
+
+/// resource → the reservation `texture_memory` made for it (XCL's to free, unlike the rest of
+/// `TITLE_ADDRESS`)
+static TEXTURE_MEMORY: Mutex<BTreeMap<usize, usize>> = Mutex::new(BTreeMap::new());
+
+/// Frees what `texture_memory` reserved at `p` (#28: it was kept for the life of the process).
+unsafe fn free_texture_memory(p: usize) {
+    use windows_sys::Win32::System::Memory::{VirtualFree, MEM_RELEASE};
+    let end = crate::memmap::reservation(p).map_or(p, |(_, end)| end);
+    for page in (p..end).step_by(TEXTURE_ADDRESS_PAGE as usize) {
+        crate::hle::kernelx::lazy::unmark(page);
+    }
+    // (forgotten before it goes: once released, the address may be another thread's)
+    crate::memmap::released(p);
+    VirtualFree(p as *mut c_void, 0, MEM_RELEASE);
 }
 
 fn note_buffer_view() {
@@ -3748,11 +3771,24 @@ fn overrides(kind: Kind) -> Vec<(&'static str, usize)> {
 }
 
 /// Slot of `method` in the class of an adopted object.
-pub(super) unsafe fn slot_of(this: *mut c_void, method: &str) -> usize {
+pub(super) unsafe fn slot_of(this: *mut c_void, method: &'static str) -> usize {
+    // per thread, so a draw takes no lock: it ran on every hooked list call – the global
+    // `CLASSES` lock, a scan of the classes and ~100 name compares. A class's vtable never
+    // changes its layout, so (vtable, method) always has the same slot.
+    thread_local! {
+        static SLOTS: std::cell::RefCell<HashMap<(usize, &'static str), usize>> = std::cell::RefCell::new(HashMap::new());
+    }
     let ext = vt(this) as usize;
-    let g = CLASSES.lock().unwrap();
-    let c = g.iter().find(|c| c.ext == ext).expect("adopted class");
-    layout::slot(c.iface, method).expect("method in layout")
+    if let Some(s) = SLOTS.with(|m| m.borrow().get(&(ext, method)).copied()) {
+        return s;
+    }
+    let s = {
+        let g = CLASSES.lock().unwrap();
+        let c = g.iter().find(|c| c.ext == ext).expect("adopted class");
+        layout::slot(c.iface, method).expect("method in layout")
+    };
+    SLOTS.with(|m| m.borrow_mut().insert((ext, method), s));
+    s
 }
 
 unsafe extern "system" fn qi_override(this: *mut c_void, riid: *const GUID, ppv: *mut *mut c_void) -> HRESULT {
@@ -11745,14 +11781,22 @@ unsafe fn native_mesh_stream(this: *mut c_void, subs: &[(u32, &[u8])], ms: &[u8]
         fall_back("this host cannot take a host mesh shader: it needs mesh shaders and a wave lane range of 32 only, and XCL_MESH=two-pass also asks for the fallback (docs/mesh-shaders.md)".into());
         return None;
     };
+    // programs the native form refused (the same answer every time for the same shaders): two
+    // passes at once, not a whole translation first for each of their pipelines
+    static REFUSED: Mutex<Option<HashSet<(u64, u64, bool)>>> = Mutex::new(None);
+    let key = (crate::gpu::shader::fnv64(ms), ps.map_or(0, crate::gpu::shader::fnv64), split);
+    if REFUSED.lock().unwrap().as_ref().is_some_and(|r| r.contains(&key)) {
+        return None;
+    }
     let native = {
         let _translating = crate::progress::TRANSLATIONS.begin();
-        let _live = crate::live_stall::stage(crate::live_stall::Stage::ShaderCompile, || crate::gpu::shader::fnv64(ms));
+        let _live = crate::live_stall::stage(crate::live_stall::Stage::ShaderCompile, || key.0);
         match console_mesh_native(ms, ps, split) {
             Ok(n) => n,
             Err(_) if crate::gpu::recomp::dxc::missed() => return Some(E_INVALIDARG),
             Err(e) => {
                 fall_back(e);
+                REFUSED.lock().unwrap().get_or_insert_with(HashSet::new).insert(key);
                 return None;
             }
         }
@@ -12704,6 +12748,7 @@ unsafe extern "system" fn q_release(this: *mut c_void) -> u32 {
         super::residency::queue_released(this as usize);
         super::list_x::on_queue_release(this as usize);
         super::cpu_writes::forget_queue(this as usize);
+        crate::gpu::texture::forget_queue(this as usize);
     }
     n
 }
@@ -14838,7 +14883,7 @@ mod device_abi_tests {
             let rs = abi_rs_for(raw, &[]).expect("root signature");
             let iid = pc_iid(Kind::PipelineState);
             // the driver's own calls: nothing of XCL's between the probe and the driver
-            let make = |slot: &str, desc: *const c_void| -> ID3D12PipelineState {
+            let make = |slot: &'static str, desc: *const c_void| -> ID3D12PipelineState {
                 let f: PsoFn = std::mem::transmute(orig_fn(raw, slot_of(raw, slot)));
                 let mut out = std::ptr::null_mut();
                 let hr = f(raw, desc, &iid, &mut out);

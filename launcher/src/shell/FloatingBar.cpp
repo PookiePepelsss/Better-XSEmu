@@ -64,11 +64,11 @@ FloatingBar::FloatingBar(Services& services)
     m_stop->setObjectName(QStringLiteral("floatingStop"));
 
     auto* v = new QVBoxLayout(this);
-    v->setContentsMargins(10, 8, 10, 8);
-    v->setSpacing(6);
+    v->setContentsMargins(12, 8, 12, 8);
+    v->setSpacing(8);
     auto* h = new QHBoxLayout(m_pill);
     h->setContentsMargins(12, 8, 8, 8);
-    h->setSpacing(10);
+    h->setSpacing(12);
     h->addWidget(new BrandMark(18));
     h->addWidget(m_cover);
     h->addSpacing(-4);

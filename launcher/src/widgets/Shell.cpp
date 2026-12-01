@@ -70,7 +70,7 @@ Shell::Shell(const QString& title, const QString& icon, QWidget* parent)
     v->setContentsMargins(1, 0, 1, 1);
     v->setSpacing(0);
     m_header->setFixedHeight(Metrics::ShellStrip);
-    m_headerRow->setContentsMargins(15, 0, 11, 0);
+    m_headerRow->setContentsMargins(16, 0, 12, 0);
     m_headerRow->setSpacing(8);
     m_headerRow->addWidget(m_icon);
     m_headerRow->addWidget(m_title);
@@ -79,7 +79,7 @@ Shell::Shell(const QString& title, const QString& icon, QWidget* parent)
     v->addWidget(m_header);
     v->addWidget(m_panel, 1);
     m_footer->setMinimumHeight(Metrics::ShellStrip);
-    m_footerRow->setContentsMargins(15, 10, 11, 10);
+    m_footerRow->setContentsMargins(16, 12, 12, 12);
     m_footerRow->setSpacing(8);
     m_footerRow->addWidget(m_footerIcon, 0, Qt::AlignTop);
     m_footerText->setWordWrap(true);

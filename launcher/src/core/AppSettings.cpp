@@ -309,6 +309,8 @@ void AppSettings::setRunnerOption(const QString& id, const QString& key, bool on
 
 bool AppSettings::windowGameBarAutoHide() const { return read(Key::WindowGameBarAutoHide, false).toBool(); }
 void AppSettings::setWindowGameBarAutoHide(bool on) { write(Key::WindowGameBarAutoHide, on); }
+bool AppSettings::startFullscreen() const { return read(Key::StartFullscreen, false).toBool(); }
+void AppSettings::setStartFullscreen(bool on) { write(Key::StartFullscreen, on); }
 
 bool AppSettings::storeOfflineError() const { return read(Key::StoreOfflineError, true).toBool(); }
 void AppSettings::setStoreOfflineError(bool on) { write(Key::StoreOfflineError, on); }

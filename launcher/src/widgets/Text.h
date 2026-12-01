@@ -24,8 +24,8 @@ public:
         SmallStrong,   // 13 semibold
         Caption,       // 12 regular
         CaptionMedium, // 12 medium
-        Caps,          // 12 semibold, uppercase, 0.06em (section labels)
-        CapsMedium,    // 12 medium, uppercase, 0.06em ("NOW PLAYING", "NO COVER ART")
+        Caps,          // 12 medium, sentence case (section labels; the name is historical)
+        CapsMedium,    // 12 medium, sentence case ("Now playing", "No cover art")
         Mono,          // 11 Geist Mono (key hints)
         Number,        // 13 medium, tabular figures
     };

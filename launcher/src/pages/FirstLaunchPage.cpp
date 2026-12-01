@@ -99,7 +99,7 @@ QWidget* stepPage(int index, const QString& question, const QString& body, QVBox
     v->addWidget(new Label(QStringLiteral("Step %1 of %2").arg(index + 1).arg(FirstLaunchPage::RunnerStep + 1), Label::Style::CapsMedium, Theme::Role::Text3));
     v->addSpacing(8);
     v->addWidget(new Label(question, Label::Style::Display));
-    v->addSpacing(10);
+    v->addSpacing(12);
     auto* b = new Label(body, Label::Style::Body, Theme::Role::Text2);
     b->setWordWrap(true);
     v->addWidget(b);
@@ -211,12 +211,12 @@ FirstLaunchPage::FirstLaunchPage(Services& services, QWidget* parent)
     cv->setContentsMargins(0, 56, 0, 24);
     cv->setSpacing(0);
     auto* brand = new QHBoxLayout;
-    brand->setSpacing(10);
+    brand->setSpacing(12);
     brand->addWidget(new BrandMark(28));
     brand->addWidget(new Label(QStringLiteral("XSEmu Launcher"), Label::Style::SectionTitle));
     brand->addStretch(1);
     cv->addLayout(brand);
-    cv->addSpacing(34);
+    cv->addSpacing(32);
     cv->addWidget(m_steps);
     cv->addSpacing(40);
     m_stack->addWidget(buildConsole());
@@ -378,14 +378,14 @@ QWidget* FirstLaunchPage::buildNetwork()
                              QStringLiteral("Offline is how XSEmu Core is tested. Games behave as they would on a console with no internet."), &c);
     m_offlineCard = new Card(Card::Kind::Surface, 12);
     auto* oh = new QHBoxLayout(m_offlineCard);
-    oh->setContentsMargins(18, 16, 18, 16);
+    oh->setContentsMargins(20, 16, 20, 16);
     oh->setSpacing(16);
     auto* ov = new QVBoxLayout;
     ov->setSpacing(4);
     auto* titleRow = new QHBoxLayout;
     titleRow->setSpacing(8);
     auto* title = new Label(QStringLiteral("Offline mode"), Label::Style::Title);
-    title->setFont(Theme::font(15, 600));
+    title->setFont(Theme::font(15, 500));
     titleRow->addWidget(title);
     auto* tag = new Label(QStringLiteral("Recommended"), Label::Style::Caps, Theme::Role::AccentText);
     titleRow->addWidget(tag);
@@ -403,8 +403,8 @@ QWidget* FirstLaunchPage::buildNetwork()
 
     auto* sees = new Card(Card::Kind::Surface, 12);
     auto* sv = new QVBoxLayout(sees);
-    sv->setContentsMargins(18, 16, 18, 16);
-    sv->setSpacing(10);
+    sv->setContentsMargins(20, 16, 20, 16);
+    sv->setSpacing(12);
     sv->addWidget(new Label(QStringLiteral("What the game sees"), Label::Style::CapsMedium, Theme::Role::Text3));
     sv->addLayout(factRow(QStringLiteral("Store context"), new Label(QStringLiteral("Opens normally"), Label::Style::SmallMedium, Theme::Role::Success)));
     sv->addLayout(factRow(QStringLiteral("Store and licence queries"), new Label(QStringLiteral("Network error"), Label::Style::SmallMedium, Theme::Role::Text2)));
@@ -490,7 +490,7 @@ void FirstLaunchPage::refreshFolders()
             n += under(g.folder, folder) ? 1 : 0;
         auto* row = new Card(Card::Kind::Surface, 12);
         auto* h = new QHBoxLayout(row);
-        h->setContentsMargins(14, 12, 10, 12);
+        h->setContentsMargins(16, 12, 12, 12);
         h->setSpacing(12);
         h->addWidget(new IconView(QStringLiteral("folder"), Theme::Role::Text2, 16));
         auto* tv = new QVBoxLayout;
@@ -535,7 +535,7 @@ void FirstLaunchPage::refreshFolders()
         thumb->setCover(m_s.art(g.titleId(), CoverCache::Kind::Grid), g.title());
         ch->addWidget(thumb);
         auto* tv = new QVBoxLayout;
-        tv->setSpacing(3);
+        tv->setSpacing(4);
         tv->addStretch(1);
         auto* name = new Label(g.title(), Label::Style::SmallStrong);
         name->setWordWrap(true);
@@ -590,7 +590,7 @@ QWidget* FirstLaunchPage::buildRunners()
     content->setObjectName(QStringLiteral("scrollContents"));
     m_runnerRows = new QVBoxLayout(content);
     m_runnerRows->setContentsMargins(0, 0, 8, 0);
-    m_runnerRows->setSpacing(6);
+    m_runnerRows->setSpacing(8);
     scroll->setWidget(content);
     c->addWidget(scroll, 1);
     m_runnerPicks = new QButtonGroup(page);
@@ -606,13 +606,13 @@ FirstLaunchPage::RunnerRow FirstLaunchPage::buildRunnerRow(const RunnerSpec& spe
     auto* card = new Card(Card::Kind::Surface, Metrics::RadiusLg);
     card->setShadow(false);
     auto* v = new QVBoxLayout(card);
-    v->setContentsMargins(12, 7, 12, 7);
+    v->setContentsMargins(12, 8, 12, 8);
     v->setSpacing(4);
     auto* top = new QHBoxLayout;
     top->setSpacing(8);
     auto* pick = new QRadioButton(spec.name);
     pick->setObjectName(QStringLiteral("quickStartRunner-") + spec.id);
-    pick->setFont(Theme::font(Metrics::TextSm, 600));
+    pick->setFont(Theme::font(Metrics::TextSm, 500));
     m_runnerPicks->addButton(pick);
     top->addWidget(pick);
     Badge* vendor = RunnerUi::vendorBadge(spec);

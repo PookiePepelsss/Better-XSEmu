@@ -1098,12 +1098,10 @@ unsafe fn load(r: &Request, file: Option<&FileInner>, src_pages: Option<(&[usize
         unpack_bcpack(r, &src)?
     } else if r.zlib() {
         let stage1_len = if r.intermediate_size != 0 { r.intermediate_size as usize } else { n };
-        let mut d = miniz_oxide::inflate::decompress_to_vec_zlib_with_limit(&src, stage1_len).map_err(|_| E_ZLIB_DATA)?;
-        if d.len() != stage1_len {
+        // inflated in place into the destination-sized buffer: no regrowth, no padding copy
+        let mut d = vec![0u8; stage1_len.max(n)];
+        if inflate_into(&src, &mut d[..stage1_len])? != stage1_len {
             return Err(E_ZLIB_DATA);
-        }
-        if d.len() < n {
-            d.resize(n, 0);
         }
         d
     } else {
@@ -1220,17 +1218,27 @@ fn bcpack_tables(bc: u8) -> Option<&'static crate::hle::bcpack::Tables> {
     crate::hle::bcpack::tables().filter(|_| crate::hle::bcpack::supported(bc))
 }
 
+/// A whole zlib stream inflated into `out` (zlib-rs: faster than miniz_oxide on these one-shot
+/// buffers): its length, or `E_ZLIB_DATA` for a corrupt stream or one larger than `out`.
+fn inflate_into(src: &[u8], out: &mut [u8]) -> Result<usize, HRESULT> {
+    match zlib_rs::decompress_slice(out, src, zlib_rs::InflateConfig::default()) {
+        (d, zlib_rs::ReturnCode::Ok) => Ok(d.len()),
+        _ => Err(E_ZLIB_DATA),
+    }
+}
+
 /// BCPack into a destination-sized buffer, after zlib for a two-stage request (the console's
 /// order). The zlib stage inflates into at most `intermediate_size` bytes (the destination size
 /// when 0); BCPack ignores input past what it needs, so a shorter stage is fine.
 fn unpack_bcpack(r: &Request, src: &[u8]) -> Result<Vec<u8>, HRESULT> {
     let bc = r.bcpack();
     let tables = bcpack_tables(bc).ok_or(E_DECOMPRESSION)?;
-    let inflated;
+    let mut inflated;
     let packed = if r.zlib() {
         let limit = if r.intermediate_size != 0 { r.intermediate_size } else { r.destination_size };
-        inflated = miniz_oxide::inflate::decompress_to_vec_zlib_with_limit(src, limit as usize).map_err(|_| E_ZLIB_DATA)?;
-        &inflated[..]
+        inflated = vec![0u8; limit as usize];
+        let len = inflate_into(src, &mut inflated)?;
+        &inflated[..len]
     } else {
         src
     };

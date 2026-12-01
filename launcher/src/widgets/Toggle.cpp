@@ -8,7 +8,7 @@
 
 Toggle::Toggle(QWidget* parent)
     : QAbstractButton(parent)
-    , m_pos(new Tween(this, Motion::Base, QEasingCurve::OutBack))
+    , m_pos(new Tween(this, Motion::Base, QEasingCurve::OutCubic))
     , m_press(new Tween(this, Motion::Fast))
     , m_hover(new Tween(this, Motion::Fast))
 {

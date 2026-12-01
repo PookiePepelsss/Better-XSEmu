@@ -58,7 +58,7 @@ QWidget* pathBox(const QString& path, const QString& note = {})
 {
     auto* box = new Card(Card::Kind::Sunken, Metrics::RadiusLg);
     auto* v = new QVBoxLayout(box);
-    v->setContentsMargins(12, 10, 12, 10);
+    v->setContentsMargins(12, 12, 12, 12);
     v->setSpacing(4);
     auto* l = new Label(QDir::toNativeSeparators(path), Label::Style::Mono, Theme::Role::Text);
     l->setFont(Theme::mono(12));
@@ -103,7 +103,7 @@ void offerChooseEmulator(Dialog* d, QWidget* window, Services& s, std::function<
                                        Theme::Role::Text3, Label::Style::Small));
         return;
     }
-    Button* choose = actionButton(d, QStringLiteral("Choose emulator..."), [window, &s, retry] {
+    Button* choose = actionButton(d, QStringLiteral("Choose emulator…"), [window, &s, retry] {
         if (LaunchErrors::chooseEmulator(window, s.settings))
             retry();
     }, Button::Variant::Primary, QStringLiteral("folder"));
@@ -132,7 +132,7 @@ FactsBox factsBox()
 {
     auto* card = new Card(Card::Kind::Sunken, 10);
     auto* v = new QVBoxLayout(card);
-    v->setContentsMargins(14, 12, 14, 12);
+    v->setContentsMargins(16, 12, 16, 12);
     v->setSpacing(8);
     return {card, v};
 }
@@ -237,10 +237,10 @@ void showStopFirst(QWidget* window, Services& s, const Game& game, std::function
 
     auto* box = new Card(Card::Kind::Sunken, 10);
     auto* bv = new QVBoxLayout(box);
-    bv->setContentsMargins(14, 14, 14, 14);
+    bv->setContentsMargins(16, 16, 16, 16);
     bv->setSpacing(8);
     auto* row = new QHBoxLayout;
-    row->setSpacing(10);
+    row->setSpacing(12);
     auto* thumb = new CoverThumb(QSize(24, 36));
     thumb->setCover(s.art(held.titleId(), CoverCache::Kind::Grid), held.title());
     row->addWidget(thumb);
@@ -339,7 +339,7 @@ void showNotEnoughRam(QWidget* window, const Game& game, const EmulatorControlle
     body += QStringLiteral(" This PC has %1 free right now.").arg(Format::gigabytesFromMb(check.freeMb));
     auto* text = paragraph(body);
     d->body()->addWidget(text);
-    d->body()->addSpacing(14);
+    d->body()->addSpacing(16);
 
     FactsBox facts = factsBox();
     facts.add(QStringLiteral("Needed"), Format::gigabytesFromMb(check.needMb));
@@ -448,7 +448,7 @@ void LaunchErrors::confirmPlay(QWidget* window, Services& s, const Game& game, s
         d->body()->addLayout(row);
     }
     auto* always = new CheckRow(QStringLiteral("Always warm up first for this game"));
-    d->body()->addSpacing(18);
+    d->body()->addSpacing(20);
     d->body()->addWidget(always);
 
     const QString titleId = game.titleId();

@@ -20,7 +20,7 @@ GameHero::GameHero(QSize cover, QWidget* parent)
     , m_actions(new QHBoxLayout)
     , m_fade(new Tween(this, Motion::Slow, Motion::out()))
 {
-    const auto nameFont = [this] { m_name->setFont(Theme::font(17, 600, -0.012)); };
+    const auto nameFont = [this] { m_name->setFont(Theme::font(17, 500)); };
     nameFont();
     connect(&Theme::instance(), &Theme::changed, this, nameFont);
     auto* h = new QHBoxLayout(this);
@@ -28,7 +28,7 @@ GameHero::GameHero(QSize cover, QWidget* parent)
     h->setSpacing(16);
     h->addWidget(m_cover, 0, Qt::AlignVCenter);
     auto* text = new QVBoxLayout;
-    text->setSpacing(6);
+    text->setSpacing(8);
     text->addStretch(1);
     // a long display name wraps instead of imposing its whole width on the row: the hero sits in a
     // page whose horizontal scrollbar is off, and its actions must stay inside the window

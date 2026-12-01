@@ -56,6 +56,12 @@ private:
     Kind m_kind;
     QString m_title;
     QPixmap m_art;
+    // `m_art` scaled to the tile and cut to its rounded rect, at the screen's pixel ratio: made
+    // again only when the tile, the ratio or the art changes (scaling the full cover on every
+    // paint was most of the cost of scrolling a full library)
+    QPixmap m_artCache;
+    qint64 m_artCacheKey = 0;
+    QSizeF m_artCacheSize;
     QString m_status;
     Theme::Tone m_tone = Theme::Tone::Neutral;
     bool m_locked = false;

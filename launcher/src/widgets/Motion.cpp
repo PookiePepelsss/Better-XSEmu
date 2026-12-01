@@ -67,6 +67,18 @@ void reveal(QWidget* w, bool show)
                 w->hide();
             w->setMaximumHeight(QWIDGETSIZE_MAX);
         });
+        // opening: the height it ends at follows the width the layout gives it now (the first
+        // guess used the width it had while hidden, so the end was a pixel or a line off and the
+        // layout snapped it once the cap went)
+        QObject::connect(anim, &QVariantAnimation::valueChanged, w, [w, anim] {
+            const int end = anim->endValue().toInt();
+            if (end <= 0)
+                return;
+            int natural = w->hasHeightForWidth() ? w->heightForWidth(w->width()) : w->sizeHint().height();
+            natural = qMax(natural, w->minimumSizeHint().height());
+            if (natural > 0 && natural != end)
+                anim->setEndValue(natural);
+        });
     }
     const int from = w->isVisible() ? w->height() : 0;
     anim->stop();
@@ -83,76 +95,14 @@ void reveal(QWidget* w, bool show)
     anim->start();
 }
 
-namespace {
-
-// A veil of the background colour over the stack that clears while the new page, live underneath,
-// rises 8 px into place; then puts the page back and deletes itself. Nothing is rendered twice, so
-// a switch costs what showing the page costs.
-class Crossfade : public QWidget {
-public:
-    Crossfade(QStackedWidget* stack, QWidget* next)
-        : QWidget(stack)
-        , m_next(next)
-        , m_home(next->pos())
-    {
-        setAttribute(Qt::WA_TransparentForMouseEvents);
-        setGeometry(stack->rect());
-        auto* anim = new QVariantAnimation(this);
-        anim->setDuration(Motion::Base + 40);
-        anim->setEasingCurve(QEasingCurve::OutCubic);
-        anim->setStartValue(0.0);
-        anim->setEndValue(1.0);
-        connect(anim, &QVariantAnimation::valueChanged, this, [this](const QVariant& v) {
-            m_t = v.toReal();
-            if (m_next)
-                m_next->move(m_home + QPoint(0, qRound(8 * (1.0 - m_t))));
-            update();
-        });
-        connect(anim, &QAbstractAnimation::finished, this, &QObject::deleteLater);
-        raise();
-        show();
-        anim->start();
-    }
-    ~Crossfade() override
-    {
-        if (m_next)
-            m_next->move(m_home);
-    }
-
-protected:
-    void paintEvent(QPaintEvent*) override
-    {
-        const qreal a = 0.92 * (1.0 - m_t);
-        if (a <= 0)
-            return;
-        QPainter p(this);
-        p.setOpacity(a);
-        p.fillRect(rect(), Theme::color(Theme::Role::Bg));
-    }
-
-private:
-    QPointer<QWidget> m_next;
-    QPoint m_home;
-    qreal m_t = 0;
-};
-
-}
-
 void switchTo(QStackedWidget* stack, QWidget* next)
 {
-    QWidget* current = stack->currentWidget();
-    if (current == next)
+    if (stack->currentWidget() == next)
         return;
-    if (Motion::reduced() || !stack->isVisible() || !current || !stack->window()->isVisible()) {
-        stack->setCurrentWidget(next);
-        return;
-    }
-    for (QObject* o : stack->children()) {
-        if (auto* running = dynamic_cast<Crossfade*>(o))
-            delete running;
-    }
+    // at once: the 8 px rise rounded to whole pixels sat a pixel high for most of its tail and
+    // then dropped (the "1 px after"), and the veil over the page repainted every widget of the
+    // page on each frame (the switch's lag)
     stack->setCurrentWidget(next);
-    new Crossfade(stack, next);
 }
 
 }

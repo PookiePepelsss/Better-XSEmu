@@ -106,6 +106,8 @@ mod d16_tests;
 #[cfg(test)]
 mod lds_start_tests;
 #[cfg(test)]
+mod lds_size_tests;
+#[cfg(test)]
 mod psvs_lds_tests;
 #[cfg(test)]
 mod upper_reduce_tests;
@@ -344,6 +346,12 @@ pub struct CsInterface {
     pub tg_size: bool,
     /// thread id VGPRs: 1 (v0), 2 (v0, v1) or 3 (v0..v2)
     pub tid_components: u32,
+}
+
+/// The LDS a compute program allocates, from its COMPUTE_PGM_RSRC2 (LDS_SIZE, bits 15..23, in
+/// granules of 128 dwords on GFX10), in bytes.
+pub fn rsrc2_lds_bytes(rsrc2: u32) -> u32 {
+    ((rsrc2 >> 15) & 0x1FF) * 512
 }
 
 impl CsInterface {
@@ -666,6 +674,9 @@ pub struct Options {
     /// `Mode::Mesh` only: the program as a host mesh shader (ms_6_6) instead of the compute
     /// first pass (`MeshNative`)
     pub mesh_native: Option<MeshNative>,
+    /// `Mode::Compute`: the LDS the program allocates (COMPUTE_PGM_RSRC2 LDS_SIZE, bytes; 0:
+    /// unknown) – the `groupshared` array is sized to it (`Em::lds_words`), not the whole 32 KB
+    pub lds_bytes: u32,
     /// `Mode::Mesh` only: a group of more than one console wave as one host mesh shader
     /// (`pso::mesh_native_host_threads`), instead of two passes. Off: the gate in
     /// `decode_program` refuses such a group, as it always has. `pso::mesh_multi_wave` reads
@@ -705,7 +716,7 @@ pub fn code_data(f: &super::xbox::Fssm, p: &super::xbox::Program) -> Option<Code
 
 impl Default for Options {
     fn default() -> Self {
-        Options { mode: Mode::Kernel, wave64: true, hw_wave: 0, split_wave64: false, legacy_compute_wave64: legacy_compute_wave64(), lane_independent: false, compute_per_access_coherence: compute_per_access_coherence(), bvh_node_fix: bvh_node_fix(), bvh_spec: bvh_spec(), rt_all_miss: rt_all_miss(), rt_miss_shape: rt_miss_shape(), thread_limits: dispatch_thread_dimensions(), group_spread: dispatch_spread(), loop_profile: false, guard_trip_counters: true, static_sampler_base: 0, mem_windows: 1, no_outline: false, structured: true, exec_proof: true, nan_guards: true, mesh_native: None, mesh_multi_wave: false, code_data: None }
+        Options { mode: Mode::Kernel, wave64: true, hw_wave: 0, split_wave64: false, legacy_compute_wave64: legacy_compute_wave64(), lane_independent: false, compute_per_access_coherence: compute_per_access_coherence(), bvh_node_fix: bvh_node_fix(), bvh_spec: bvh_spec(), rt_all_miss: rt_all_miss(), rt_miss_shape: rt_miss_shape(), thread_limits: dispatch_thread_dimensions(), group_spread: dispatch_spread(), loop_profile: false, guard_trip_counters: true, static_sampler_base: 0, mem_windows: 1, no_outline: false, structured: true, exec_proof: true, nan_guards: true, mesh_native: None, mesh_multi_wave: false, code_data: None, lds_bytes: 0 }
     }
 }
 
@@ -2243,10 +2254,12 @@ fn emit_program(program: &DecodedProgram<'_>, opt: &Options) -> Result<Translati
     // resolutions kept across blocks (`kept_pages`): a first translation notes the scalar loads,
     // the second follows the plan made from them
     if !(matches!(opt.mode, Mode::Compute(_)) && opt.mem_windows > 1 && emit::keep_pages()) {
-        return emit_program_with(program, opt, Default::default(), &mut None, true);
+        return emit_program_with(program, opt, Default::default(), &mut None, true, &mut None);
     }
+    // the lane census once for every pass: each pass ran it again (classify, hash, log, count)
+    let mut census = None;
     let mut first = Some(kept_pages::Record::default());
-    emit_program_with(program, opt, Default::default(), &mut first, false)?;
+    emit_program_with(program, opt, Default::default(), &mut first, false, &mut census)?;
     let mut record = first.unwrap_or_default();
     loop {
         let kept = kept_pages::plan(&program.insts, &record);
@@ -2254,7 +2267,7 @@ fn emit_program(program: &DecodedProgram<'_>, opt: &Options) -> Result<Translati
         // lets nothing follow is closed for the next plan, until a plan holds in its own text
         let writes: Vec<u64> = kept.after.keys().copied().collect();
         let mut second = Some(kept_pages::Record::default());
-        let translation = emit_program_with(program, opt, kept, &mut second, true)?;
+        let translation = emit_program_with(program, opt, kept, &mut second, true, &mut census)?;
         let closed = second.unwrap_or_default().closed;
         let unfollowed: Vec<u64> = writes.into_iter().filter(|pc| closed.contains(pc)).collect();
         if unfollowed.is_empty() {
@@ -2267,14 +2280,14 @@ fn emit_program(program: &DecodedProgram<'_>, opt: &Options) -> Result<Translati
 /// `emit_program` with the kept resolutions of `kept`, taking the notes for them in `record` (the
 /// loads matter of a translation without a plan, the closed writes of any). `log`: the one
 /// translation of a program that says which form it has.
-fn emit_program_with(program: &DecodedProgram<'_>, opt: &Options, kept: kept_pages::Plan, record: &mut Option<kept_pages::Record>, log: bool) -> Result<Translation, String> {
+fn emit_program_with(program: &DecodedProgram<'_>, opt: &Options, kept: kept_pages::Plan, record: &mut Option<kept_pages::Record>, log: bool, census: &mut Option<bool>) -> Result<Translation, String> {
     let DecodedProgram { code, insts, starts, leaders, branches, gs_jump, .. } = program;
     let (branches, gs_jump) = (*branches, *gs_jump);
     let mut em_options = opt.clone();
     if matches!(opt.mode, Mode::Compute(_)) {
         // the lane-independent form before the packed and the split one: it needs no wave of
         // the host at all. The legacy override is a request for the split form.
-        let proved = opt.wave64 && opt.split_wave64 && lane_census(code, insts, opt).is_some();
+        let proved = opt.wave64 && opt.split_wave64 && *census.get_or_insert_with(|| lane_census(code, insts, opt).is_some());
         em_options.lane_independent = proved && !opt.legacy_compute_wave64 && lane_independent_enabled();
         let path = match (opt.wave64, opt.split_wave64) {
             (false, _) => "native-wave32",

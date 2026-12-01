@@ -1,5 +1,7 @@
 #pragma once
 
+#include <QElapsedTimer>
+
 #include "core/SaveTransfer.h"
 
 #include <QWidget>
@@ -50,4 +52,6 @@ private:
     bool m_scanning = false;
     bool m_busy = false;
     bool m_rescanPending = false;
+    // when the last scan finished: showing the page again soon after does not scan again
+    QElapsedTimer m_scanned;
 };

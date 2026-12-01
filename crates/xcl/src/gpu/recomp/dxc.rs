@@ -1228,7 +1228,14 @@ fn cache_mutex_name(file: &Path) -> String {
 }
 
 pub(crate) fn normalized_cache_dir(dir: &Path) -> PathBuf {
+    // the same folder on every DXIL lookup: asked of the filesystem once. Only an answer for a
+    // folder that exists is kept – one not made yet may canonicalize differently once it is.
+    static KNOWN: std::sync::LazyLock<std::sync::RwLock<std::collections::HashMap<PathBuf, PathBuf>>> = std::sync::LazyLock::new(Default::default);
+    if let Some(c) = KNOWN.read().unwrap_or_else(|e| e.into_inner()).get(dir) {
+        return c.clone();
+    }
     if let Ok(canonical) = std::fs::canonicalize(dir) {
+        KNOWN.write().unwrap_or_else(|e| e.into_inner()).insert(dir.to_path_buf(), canonical.clone());
         return canonical;
     }
     let absolute = std::path::absolute(dir).unwrap_or_else(|_| dir.to_path_buf());

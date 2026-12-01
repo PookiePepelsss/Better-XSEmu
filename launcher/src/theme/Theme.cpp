@@ -1,5 +1,7 @@
 #include "Theme.h"
 
+#include <QWidget>
+
 #include <QApplication>
 #include <QFontDatabase>
 #include <QPalette>
@@ -39,12 +41,12 @@ Palette Palette::light()
 {
     Palette p;
     p.bg = QColor(0xF7, 0xF7, 0xF7);
-    p.surface = QColor(0xEF, 0xEF, 0xEF);
+    p.surface = QColor(0xF0, 0xF0, 0xF0);
     p.sunken = QColor(0xE8, 0xE8, 0xE8);
-    p.hover = QColor(0xEC, 0xEC, 0xEC);
-    p.raised = QColor(0xE6, 0xE6, 0xE6);
+    p.hover = QColor(0xEA, 0xEA, 0xEA);
+    p.raised = QColor(0xE4, 0xE4, 0xE4);
     p.well = QColor(0xFF, 0xFF, 0xFF);
-    p.divider = QColor(0xEE, 0xEE, 0xEE);
+    p.divider = QColor(0xEA, 0xEA, 0xEA);
     p.text = QColor(0x17, 0x17, 0x17);
     p.text2 = QColor(0x63, 0x63, 0x63);
     p.text3 = QColor(0x8F, 0x8F, 0x8F);
@@ -75,15 +77,15 @@ Palette Palette::dark()
     p.bg = QColor(0x0C, 0x0C, 0x0C);
     p.surface = QColor(0x11, 0x11, 0x11);
     p.sunken = QColor(0x1A, 0x1A, 0x1A);
-    p.hover = QColor(0x15, 0x15, 0x15);
+    p.hover = QColor(0x17, 0x17, 0x17);
     p.raised = QColor(0x1C, 0x1C, 0x1C);
     p.well = QColor(0x0C, 0x0C, 0x0C);
-    p.divider = QColor(0x16, 0x16, 0x16);
+    p.divider = QColor(0x18, 0x18, 0x18);
     p.text = QColor(0xED, 0xED, 0xED);
     p.text2 = QColor(0x9B, 0x9B, 0x9B);
     p.text3 = QColor(0x6F, 0x6F, 0x6F);
-    p.border = QColor(0x1A, 0x1A, 0x1A);
-    p.borderStrong = QColor(0x26, 0x26, 0x26);
+    p.border = QColor(0x20, 0x20, 0x20);
+    p.borderStrong = QColor(0x2A, 0x2A, 0x2A);
     p.accent = QColor(0x7B, 0x8F, 0xFF);
     p.accentSoft = rgba(123, 143, 255, 0.14);
     p.accentText = QColor(0xA3, 0xB1, 0xFF);
@@ -150,6 +152,17 @@ void Theme::refresh()
 {
     m_dark = m_mode == Mode::Dark || (m_mode == Mode::System && systemIsDark());
     m_palette = m_dark ? Palette::dark() : Palette::light();
+    // painting held on every window while the palette, the style sheet and every widget's own
+    // `changed` handler run: one repaint at the end, not one per step (the switch's stutter)
+    QList<QWidget*> held;
+    if (m_app) {
+        for (QWidget* w : QApplication::topLevelWidgets()) {
+            if (w->isVisible() && w->updatesEnabled()) {
+                w->setUpdatesEnabled(false);
+                held << w;
+            }
+        }
+    }
     if (m_app) {
         QPalette pal;
         pal.setColor(QPalette::Window, m_palette.bg);
@@ -173,6 +186,8 @@ void Theme::refresh()
         m_app->setStyleSheet(styleSheet());
     }
     emit changed();
+    for (QWidget* w : held)
+        w->setUpdatesEnabled(true);
 }
 
 QColor Theme::color(Role role)
@@ -285,7 +300,7 @@ QString Theme::styleSheet() const
 {
     const Palette& p = m_palette;
     QString s;
-    s += QStringLiteral("QToolTip { background: %1; color: %2; border: 1px solid %3; border-radius: 7px; padding: 5px 8px; }\n")
+    s += QStringLiteral("QToolTip { background: %1; color: %2; border: 1px solid %3; border-radius: 8px; padding: 4px 8px; }\n")
              .arg(css(p.raised), css(p.text), css(p.borderStrong));
     s += QStringLiteral("QScrollArea, QScrollArea > QWidget > QWidget#scrollContents { background: transparent; border: none; }\n");
     s += QStringLiteral("QScrollBar:vertical { background: transparent; width: 10px; margin: 4px 2px 4px 2px; }\n"
@@ -296,26 +311,38 @@ QString Theme::styleSheet() const
                         "QScrollBar::handle:horizontal:hover { background: %2; margin: 0; }\n"
                         "QScrollBar::add-line, QScrollBar::sub-line, QScrollBar::add-page, QScrollBar::sub-page { background: none; border: none; width: 0; height: 0; }\n")
              .arg(css(p.borderStrong), css(p.text3));
-    s += QStringLiteral("QLineEdit { background: %1; color: %2; border: none; border-radius: 8px; padding: 0 10px; min-height: 32px; selection-background-color: %3; }\n"
+    s += QStringLiteral("QLineEdit { background: %1; color: %2; border: none; border-radius: 8px; padding: 0 12px; min-height: 32px; selection-background-color: %3; }\n"
                         "QLineEdit[framed=\"true\"] { border: 1px solid %4; }\n"
                         "QLineEdit[framed=\"true\"]:hover { border: 1px solid %6; }\n"
                         "QLineEdit[framed=\"true\"]:focus { border: 1px solid %5; }\n")
              .arg(css(p.well), css(p.text), css(p.accentSoft), css(p.borderStrong), css(p.accent), css(withAlpha(p.text3, 0.7)));
-    s += QStringLiteral("QMenu { background: %1; color: %2; border: 1px solid %3; border-radius: 10px; padding: 4px; }\n"
-                        "QMenu::item { padding: 7px 28px 7px 10px; border-radius: 6px; }\n"
+    s += QStringLiteral("QMenu { background: %1; color: %2; border: 1px solid %3; border-radius: 12px; padding: 4px; }\n"
+                        "QMenu::item { padding: 8px 28px 8px 12px; border-radius: 8px; }\n"
                         "QMenu::item:selected { background: %4; }\n"
                         "QMenu::item:disabled { color: %5; }\n"
-                        "QMenu::separator { height: 1px; background: %3; margin: 4px 6px; }\n")
+                        "QMenu::separator { height: 1px; background: %3; margin: 4px 8px; }\n")
              .arg(css(p.surface), css(p.text), css(p.borderStrong), css(p.raised), css(p.text3));
-    s += QStringLiteral("QComboBox { background: %1; color: %2; border: 1px solid %3; border-radius: 8px; padding: 0 10px; min-height: 30px; }\n"
-                        "QComboBox QAbstractItemView { background: %4; color: %2; border: 1px solid %3; border-radius: 10px; padding: 4px; selection-background-color: %5; selection-color: %2; outline: none; }\n"
-                        "QComboBox QAbstractItemView::item { min-height: 30px; padding: 0 8px; border-radius: 6px; }\n"
+    s += QStringLiteral("QComboBoxPrivateContainer { background: transparent; border: none; }\n");
+    // `Label`'s text colour per role (its `xsRole` property): one sheet for every label
+    for (int role = 0; role <= int(Role::HudText2); ++role) {
+        const QColor c = color(Role(role));
+        s += QStringLiteral("QLabel[xsRole=\"%1\"] { color: rgba(%2, %3, %4, %5); }\n").arg(role).arg(c.red()).arg(c.green()).arg(c.blue()).arg(c.alpha());
+    }
+    s += QStringLiteral("QComboBox { background: %1; color: %2; border: 1px solid %3; border-radius: 8px; padding: 0 12px; min-height: 32px; }\n"
+                        "QComboBox QAbstractItemView { background: %4; color: %2; border: 1px solid %3; border-radius: 12px; padding: 4px; selection-background-color: %5; selection-color: %2; outline: none; }\n"
+                        "QComboBox QAbstractItemView::item { min-height: 32px; padding: 0 8px; border-radius: 8px; }\n"
                         "QComboBox QAbstractItemView::item:hover { background: %5; }\n")
              .arg(css(p.well), css(p.text), css(p.borderStrong), css(p.surface), css(p.raised));
     s += QStringLiteral("QTableView, QListView, QTreeView { background: transparent; color: %1; border: none; gridline-color: %2; selection-background-color: %3; selection-color: %1; }\n"
-                        "QHeaderView::section { background: transparent; color: %4; border: none; border-bottom: 1px solid %2; padding: 6px 0; }\n")
+                        "QHeaderView::section { background: transparent; color: %4; border: none; border-bottom: 1px solid %2; padding: 8px 0; }\n")
              .arg(css(p.text), css(p.divider), css(p.raised), css(p.text3));
-    s += QStringLiteral("QPlainTextEdit, QTextEdit { background: %1; color: %2; border: 1px solid %3; border-radius: 10px; padding: 4px; selection-background-color: %4; }\n"
+    // radio indicators: the style's own ring was a near-black circle on the dark cards
+    s += QStringLiteral("QRadioButton { spacing: 8px; }\n"
+                        "QRadioButton::indicator { width: 12px; height: 12px; border-radius: 8px; border: 2px solid %1; background: %2; }\n"
+                        "QRadioButton::indicator:hover { border-color: %3; }\n"
+                        "QRadioButton::indicator:checked { border: 5px solid %4; background: %5; width: 6px; height: 6px; }\n")
+             .arg(css(p.text3), css(p.surface), css(p.text2), css(p.accent), css(p.onAccent));
+    s += QStringLiteral("QPlainTextEdit, QTextEdit { background: %1; color: %2; border: 1px solid %3; border-radius: 12px; padding: 4px; selection-background-color: %4; }\n"
                         "QPlainTextEdit:focus, QTextEdit:focus { border: 1px solid %5; }\n")
              .arg(css(p.well), css(p.text), css(p.borderStrong), css(p.accentSoft), css(withAlpha(p.accent, 0.8)));
     return s;

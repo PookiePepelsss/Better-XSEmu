@@ -49,7 +49,7 @@ ProgressBlock::ProgressBlock(QWidget* parent)
     top->addStretch(1);
     top->addWidget(m_count, 0, Qt::AlignBaseline);
     m_percent->setFont([] {
-        QFont f = Theme::font(13, 600);
+        QFont f = Theme::font(13, 500);
 #if QT_VERSION >= QT_VERSION_CHECK(6, 7, 0)
         f.setFeature("tnum", 1);
 #endif
@@ -189,7 +189,7 @@ void ProgressBlock::setColumns(const QList<Column>& columns, const QList<double>
         auto* cell = new QWidget;
         auto* h = new QHBoxLayout(cell);
         h->setContentsMargins(0, 0, 0, 0);
-        h->setSpacing(6);
+        h->setSpacing(8);
         h->addWidget(new Label(col.first, Label::Style::Small, Theme::Role::Text3));
         auto* value = new Label(col.second, Label::Style::Number, Theme::Role::Text);
         h->addWidget(value);

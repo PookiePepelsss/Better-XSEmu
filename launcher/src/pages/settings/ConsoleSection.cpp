@@ -19,7 +19,7 @@ QWidget* SettingsSections::console(Services& s)
     auto* cards = new QWidget;
     auto* h = new QHBoxLayout(cards);
     h->setContentsMargins(0, 0, 0, 0);
-    h->setSpacing(10);
+    h->setSpacing(12);
     auto* seriesS = new ChoiceCard(QStringLiteral("Series S"), QStringLiteral("lockhart · 8 GB title memory"),
                                    QStringLiteral("Lower resolution targets and smaller allocations. The model XSEmu Core is tuned for."),
                                    QStringLiteral("DEFAULT"));

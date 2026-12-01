@@ -2136,12 +2136,27 @@ pub(super) fn forget_buffer(res: usize, pins: Arc<BufferPins>) {
 impl State {
     fn reclaim_released_pins(&mut self) {
         let retired = std::mem::take(&mut *self.released_pins.lock().unwrap());
+        let mut unpinned = Vec::new();
         for tile in retired {
             if let Some(count) = self.pinned.get_mut(&tile) {
                 *count -= 1;
                 if *count == 0 {
                     self.pinned.remove(&tile);
-                    self.release_if_unused(tile);
+                    unpinned.push(tile);
+                }
+            }
+        }
+        match unpinned.len() {
+            0 => {}
+            1 => self.release_if_unused(unpinned[0]),
+            // one walk of the mapped and parked tiles for them all (`release_if_unused` per tile
+            // walked both for each: released tiles × mapped tiles under the sparse lock)
+            _ => {
+                let in_use: std::collections::HashSet<(u32, u32)> = self.mapped.values().map(|e| e.pool).chain(self.parked.values().copied()).collect();
+                for tile in unpinned {
+                    if !self.pinned.contains_key(&tile) && !in_use.contains(&tile) {
+                        self.free.push(tile);
+                    }
                 }
             }
         }

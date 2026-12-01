@@ -381,7 +381,7 @@ unsafe fn virtual_alloc(addr: *const c_void, size: usize, t: u32, p: u32, gdk: O
     // the GPU reads where it is – one copy (a retail game's 4.4 GB; as plain memory its shaders
     // read zeros, in the sparse windows video memory would have doubled them). The window is as
     // large as what was in use in it at once in earlier runs (`uma::coherent_hint`).
-    if addr.is_null() && t & 0x1000 != 0 && p & PAGE_GRAPHICS_ANY != 0 && size <= crate::gpu::uma::MAX_SIZE && std::env::var("XCL_COHERENT_HEAPS").map_or(true, |v| v != "0") {
+    if addr.is_null() && t & 0x1000 != 0 && p & PAGE_GRAPHICS_ANY != 0 && size <= crate::gpu::uma::MAX_SIZE && coherent_heaps() {
         if let Some(u) = uma {
             let align = if t & 0x2000_0000 != 0 && t & 0x0040_0000 == 0 { 2 << 20 } else { crate::gpu::uma::GRAIN };
             // what XCL keeps of the window for itself (readback heaps; its per-draw arguments have
@@ -438,7 +438,14 @@ fn page_views() -> bool {
     if NO_PAGE_VIEWS.with(|n| n.get()) {
         return false;
     }
-    std::env::var("XCL_PAGE_VIEWS").map_or(true, |v| v != "0")
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var("XCL_PAGE_VIEWS").map_or(true, |v| v != "0"))
+}
+
+/// `XCL_COHERENT_HEAPS` (default on), read once: it was read on every graphics commit.
+fn coherent_heaps() -> bool {
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var("XCL_COHERENT_HEAPS").map_or(true, |v| v != "0"))
 }
 
 #[cfg(test)]
@@ -815,6 +822,8 @@ unsafe fn aligned_heap_alloc(size: usize, align: usize) -> *mut c_void {
     XMEM_HEAP_BYTES.fetch_add(total, Ordering::Relaxed);
     let aligned = (raw + 16 + align - 1) & !(align - 1);
     *((aligned - 8) as *mut usize) = raw;
+    // (the size counted, in the header too: the free subtracts it without asking the heap)
+    *((aligned - 16) as *mut usize) = total;
     aligned as *mut c_void
 }
 
@@ -823,9 +832,9 @@ unsafe fn aligned_heap_free(p: *mut c_void) {
         return;
     }
     let raw = *((p as usize - 8) as *const usize);
-    // (a Windows heap block can be larger than what was asked for, so this must never wrap: a
-    // wrapped figure would report a title using exabytes of memory)
-    let freed = mem::HeapSize(mem::GetProcessHeap(), 0, raw as *const c_void);
+    // what the alloc counted (`aligned_heap_alloc`), so the figure can never wrap; HeapSize per
+    // free was a heap-lock call on the title's allocator path
+    let freed = *((p as usize - 16) as *const usize);
     let _ = XMEM_HEAP_BYTES.try_update(Ordering::Relaxed, Ordering::Relaxed, |v| Some(v.saturating_sub(freed)));
     mem::HeapFree(mem::GetProcessHeap(), 0, raw as *const c_void);
 }
@@ -939,9 +948,14 @@ pub unsafe extern "system" fn XMemFreeDefault(p: *mut c_void, attrs: u64) {
     if p.is_null() {
         return;
     }
+    let a = XAllocAttrs::decode(attrs);
+    // a plain CPU heap block (most frees): never charged as graphics, so no ledger lock
+    if a.memory_type == 0 && !a.address_32bit {
+        aligned_heap_free(p);
+        return;
+    }
     // (a graphics block the working set charged; nothing if it came from the `memmap` record)
     memstats::graphics_free(p as usize);
-    let a = XAllocAttrs::decode(attrs);
     // (an allocation that had to be below 4 GiB is not a process-heap block, whatever its type;
     // the caller hands back the attributes it allocated with, so the bit says whether to look)
     if a.address_32bit && low4g::free(p) {
@@ -1146,7 +1160,7 @@ pub unsafe extern "system" fn XMemVirtualQuery(process: HANDLE, address: *const 
     let at = address as usize;
     let region = region_at(at);
     let graphics = region.is_some_and(|r| xalloc::XMemFlags(r.flags).is_graphics())
-        || GRAPHICS_RESERVATIONS.lock().unwrap().iter().any(|(&b, &n)| at >= b && at - b < n)
+        || in_graphics_reservation(at) // (reservations never overlap: one lookup, not a scan)
         || crate::gpu::uma::get().is_some_and(|u| u.contains(at) || u.is_sparse(at));
     let flags = match region {
         Some(r) if r.flags != 0 => r.flags,

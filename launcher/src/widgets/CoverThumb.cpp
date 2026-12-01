@@ -65,7 +65,7 @@ void CoverThumb::paint(QPainter& p, const QRectF& rect, const QPixmap& art, cons
     p.drawRoundedRect(rect.adjusted(0.5, 0.5, -0.5, -0.5), radius - 0.5, radius - 0.5);
     // the design's initials: 30 px bold on a 96 px cover, 14 px on 44 px, scaled between
     const int px = qMax(9, int(rect.width() * 0.31 + 0.5));
-    const QFont f = Theme::font(px, 700);
+    const QFont f = Theme::font(px, 500);
     p.setFont(f);
     p.setPen(Theme::color(Theme::Role::Text3));
     const qreal pad = rect.width() >= 40 ? 4 : 2;

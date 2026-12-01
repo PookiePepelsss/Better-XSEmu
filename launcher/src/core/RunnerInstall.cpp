@@ -399,6 +399,10 @@ QString RunnerInstall::pinMismatch(const QString& src, const QString& rev)
 {
     const auto parse = [this, src](const QString& what) {
         QProcess git;
+#ifdef Q_OS_WIN
+        // a console tool from this GUI app: no console window of its own (it flashed on screen)
+        git.setCreateProcessArgumentsModifier([](QProcess::CreateProcessArguments* a) { a->flags |= 0x08000000; /* CREATE_NO_WINDOW */ });
+#endif
         git.setWorkingDirectory(src);
         git.setProcessEnvironment(m_env);
         git.start(resolveProgram(m_git, m_env), {QStringLiteral("rev-parse"), QStringLiteral("--verify"), QStringLiteral("-q"), what});

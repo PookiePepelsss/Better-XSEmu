@@ -262,11 +262,15 @@ impl Vfs {
             if !prefix.ends_with(':') {
                 continue;
             }
-            let needle = format!("\\{prefix}");
+            // "\prefix" without making the string per mount per call: the prefix, a '\' before it
             let mut from = 0;
-            while let Some(i) = l[from..].find(&needle) {
+            while let Some(i) = l[from..].find(prefix.as_str()) {
                 let at = from + i;
-                let after = at + needle.len();
+                let after = at + prefix.len();
+                if at == 0 || l.as_bytes()[at - 1] != b'\\' {
+                    from = after;
+                    continue;
+                }
                 let rest = &p[after..];
                 if rest.is_empty() || rest.starts_with('\\') {
                     let tail = rest.trim_start_matches('\\');
@@ -586,6 +590,13 @@ impl Vfs {
                 Decision::Use(p)
             }
             Target::Game { rel } => {
+                // a plain read (most opens while a title loads): one look, not four
+                if !Self::is_write(access, disposition, flags) && disposition != OPEN_ALWAYS {
+                    return match self.read_path_rel(&rel) {
+                        Some(p) => Decision::Use(p),
+                        None => Decision::Fail(ERROR_FILE_NOT_FOUND),
+                    };
+                }
                 let in_ov = self.visible_in_overlay(&rel);
                 let in_orig = self.visible_in_original(&rel);
                 let visible = in_ov || in_orig;

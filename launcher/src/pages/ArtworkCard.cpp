@@ -92,13 +92,13 @@ ArtworkCard::ArtworkCard(Services& services, QWidget* parent)
     : Shell(QStringLiteral("Artwork"), QStringLiteral("monitor"), parent)
     , m_s(services)
     , m_match(new Label({}, Label::Style::SmallMedium))
-    , m_change(new Button(QStringLiteral("Change..."), Button::Variant::Ghost, Button::Size::Tiny))
+    , m_change(new Button(QStringLiteral("Change…"), Button::Variant::Ghost, Button::Size::Tiny))
     , m_refresh(new Button(QStringLiteral("Refresh artwork"), Button::Variant::Ghost, Button::Size::Tiny, QStringLiteral("refresh")))
 {
     addHeaderWidget(m_refresh);
     auto* rows = new QWidget;
     auto* grid = new QGridLayout(rows);
-    grid->setContentsMargins(18, 0, 18, 0);
+    grid->setContentsMargins(20, 0, 20, 0);
     grid->setHorizontalSpacing(12);
     grid->setVerticalSpacing(0);
     grid->setColumnStretch(1, 1);
@@ -130,13 +130,13 @@ ArtworkCard::ArtworkCard(Services& services, QWidget* parent)
         auto* box = new QWidget;
         auto* h = new QHBoxLayout(box);
         h->setContentsMargins(0, 8, 0, 8);
-        h->setSpacing(10);
+        h->setSpacing(12);
         slot.preview = new ArtThumb(kind == CoverCache::Kind::Hero || kind == CoverCache::Kind::Logo ? QSize(84, 40) : QSize(40, 40));
         h->addWidget(slot.preview);
         slot.source = new Label({}, Label::Style::Small, Theme::Role::Text2);
         slot.source->setWordWrap(true);
         h->addWidget(slot.source, 1);
-        auto* choose = new Button(QStringLiteral("Choose..."), Button::Variant::Ghost, Button::Size::Tiny);
+        auto* choose = new Button(QStringLiteral("Choose…"), Button::Variant::Ghost, Button::Size::Tiny);
         slot.reset = new Button(QStringLiteral("Reset"), Button::Variant::Ghost, Button::Size::Tiny);
         h->addWidget(choose);
         h->addWidget(slot.reset);
@@ -186,7 +186,7 @@ void ArtworkCard::refresh()
         match = QStringLiteral("Art downloads are off (Settings, Game folders)");
         role = Theme::Role::Text3;
     } else if (m_s.covers.isPending(id)) {
-        match = QStringLiteral("Looking it up...");
+        match = QStringLiteral("Looking it up…");
         role = Theme::Role::Text3;
     } else if (!error.isEmpty()) {
         match = QStringLiteral("Couldn't get art: %1").arg(error);
@@ -267,7 +267,7 @@ void ArtworkCard::chooseMatch()
                 item->widget()->deleteLater();
             delete item;
         }
-        status->setText(QStringLiteral("Searching..."));
+        status->setText(QStringLiteral("Searching…"));
         status->setRole(Theme::Role::Text3);
         m_s.covers.search(term->text(), d, [this, d, status, results, game](const QList<CoverArtService::Match>& matches, const QString& error) {
             if (!error.isEmpty()) {

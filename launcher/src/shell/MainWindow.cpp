@@ -33,6 +33,8 @@
 #ifdef Q_OS_WIN
 #include <windows.h>
 #include <windowsx.h>
+#include <dwmapi.h>
+#pragma comment(lib, "dwmapi.lib")
 #endif
 
 namespace {
@@ -61,6 +63,12 @@ MainWindow::MainWindow(Services& services, QWidget* parent)
     setWindowTitle(QStringLiteral("XSEmu Launcher"));
     setWindowIcon(Icon::appIcon());
     setMinimumSize(960, 600);
+#ifdef Q_OS_WIN
+    // Windows 11 rounds a frameless window's corners only when asked (DWMWA_WINDOW_CORNER_PREFERENCE
+    // 33, DWMWCP_ROUND 2); Windows 10 has no such attribute and ignores the call
+    const DWORD round = 2;
+    DwmSetWindowAttribute(reinterpret_cast<HWND>(winId()), 33, &round, sizeof round);
+#endif
 
     auto* v = new QVBoxLayout(this);
     v->setContentsMargins(0, 0, 0, 0);
@@ -215,6 +223,12 @@ void MainWindow::play(const Game& game)
         return;
     }
     enterInGame();
+    // Settings, "Start games in": a fresh start goes fullscreen as F11 does (returning to a running
+    // game keeps the state it had)
+    // (a game's own choice, "Per-game overrides", over the setting)
+    const bool fullscreen = m_s.settings.gameOverrides(game.titleId()).value(QStringLiteral("startIn"), m_s.settings.startFullscreen() ? QStringLiteral("fullscreen") : QStringLiteral("window")).toString() == QLatin1String("fullscreen");
+    if (m_inGameMode && fullscreen && !isFullScreen())
+        toggleFullScreen();
 }
 
 void MainWindow::enterInGame()

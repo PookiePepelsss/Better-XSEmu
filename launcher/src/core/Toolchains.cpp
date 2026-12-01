@@ -277,6 +277,10 @@ QProcessEnvironment buildEnvironment()
 ProbeRun runWithBuildEnv(const QString& program, const QStringList& args)
 {
     QProcess p;
+#ifdef Q_OS_WIN
+    // a console tool from this GUI app: no console window of its own (it flashed on screen)
+    p.setCreateProcessArgumentsModifier([](QProcess::CreateProcessArguments* a) { a->flags |= 0x08000000; /* CREATE_NO_WINDOW */ });
+#endif
     const QProcessEnvironment env = buildEnvironment();
     const QString exe = QStandardPaths::findExecutable(program, env.value(QStringLiteral("PATH")).split(QDir::listSeparator(), Qt::SkipEmptyParts));
     p.setProcessEnvironment(env);

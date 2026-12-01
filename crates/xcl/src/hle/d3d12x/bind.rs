@@ -57,10 +57,11 @@ struct State {
 const STATE_SHARDS: usize = 64;
 static STATES: [Mutex<Option<HashMap<usize, State>>>; STATE_SHARDS] = [const { Mutex::new(None) }; STATE_SHARDS];
 
-/// How many of `STATES`' maps are in use (`XCL_STATE_SHARDS`, default 1: one map, as before).
+/// How many of `STATES`' maps are in use (`XCL_STATE_SHARDS`; default all of them – one map made
+/// every recording thread wait on every draw; `XCL_STATE_SHARDS=1` is the old single map).
 fn shards() -> usize {
     static N: std::sync::OnceLock<usize> = std::sync::OnceLock::new();
-    *N.get_or_init(|| std::env::var("XCL_STATE_SHARDS").ok().and_then(|v| v.trim().parse::<usize>().ok()).map_or(1, |n| n.clamp(1, STATE_SHARDS)))
+    *N.get_or_init(|| std::env::var("XCL_STATE_SHARDS").ok().and_then(|v| v.trim().parse::<usize>().ok()).map_or(STATE_SHARDS, |n| n.clamp(1, STATE_SHARDS)))
 }
 
 /// The map `list`'s state is in.
@@ -570,7 +571,8 @@ pub(super) unsafe extern "system" fn set_graphics_root_constant(this: *mut c_voi
 /// #40 SetGraphicsRoot32BitConstants (PC #36)
 pub(super) unsafe extern "system" fn set_graphics_root_constants(this: *mut c_void, i: u32, n: u32, data: *const u32, offset: u32) {
     if !data.is_null() {
-        let bytes: Vec<u8> = std::slice::from_raw_parts(data, n as usize).iter().flat_map(|w| w.to_le_bytes()).collect();
+        // the dwords' bytes as they are (x64 is little-endian): no Vec per call
+        let bytes = std::slice::from_raw_parts(data.cast::<u8>(), n as usize * 4);
         put_in(this, true, i, offset, &bytes);
     }
 }
@@ -2506,7 +2508,8 @@ pub(super) unsafe extern "system" fn set_compute_root_constant(this: *mut c_void
 /// #39 SetComputeRoot32BitConstants (PC #35)
 pub(super) unsafe extern "system" fn set_compute_root_constants(this: *mut c_void, i: u32, n: u32, data: *const u32, offset: u32) {
     if !data.is_null() {
-        let bytes: Vec<u8> = std::slice::from_raw_parts(data, n as usize).iter().flat_map(|w| w.to_le_bytes()).collect();
+        // the dwords' bytes as they are (x64 is little-endian): no Vec per call
+        let bytes = std::slice::from_raw_parts(data.cast::<u8>(), n as usize * 4);
         put(this, i, offset, &bytes);
     }
 }
@@ -4323,9 +4326,14 @@ unsafe fn abi_views(this: *mut c_void, pso: usize, stage: RootStage) -> Result<A
     let u = crate::gpu::uma::get().ok_or("no unified memory")?;
     let windows = super::real::uma_window_vas();
     let first = super::real::shader_window_base(&windows)?;
-    let (layout, args) = with(this, |s| if gfx { (s.layout_gfx.clone(), s.args_gfx.clone()) } else { (s.layout.clone(), s.args.clone()) });
-    let limits = if gfx { [0; 3] } else { with(this, |s| std::mem::take(&mut s.limits)) };
-    let spread = if gfx { [0; 2] } else { with(this, |s| std::mem::take(&mut s.spread)) };
+    // one lock for all of the list's state this draw reads (was three)
+    let (layout, args, limits, spread) = with(this, |s| {
+        if gfx {
+            (s.layout_gfx.clone(), s.args_gfx.clone(), [0; 3], [0; 2])
+        } else {
+            (s.layout.clone(), s.args.clone(), std::mem::take(&mut s.limits), std::mem::take(&mut s.spread))
+        }
+    });
     // 32-bit console addresses: window 0; pieces of the list's arena (not a 64 KiB grain each)
     let copy = |bytes: &[u8]| -> Result<usize, String> {
         let p = with(this, |s| s.arena.take(u, bytes.len().max(16), 256, &mut s.uma)).ok_or("unified memory is full")?;
@@ -4365,7 +4373,8 @@ unsafe fn abi_views(this: *mut c_void, pso: usize, stage: RootStage) -> Result<A
         io[crate::gpu::recomp::IO_GROUP_SPREAD[k]] = w;
     }
     (io[crate::gpu::recomp::IO_TRIP_WINDOW], io[crate::gpu::recomp::IO_TRIP_AT]) = trip_watch(this, with(this, |s| s.pso), real, gfx);
-    let io_at = copy(&io.iter().flat_map(|w| w.to_le_bytes()).collect::<Vec<u8>>())?;
+    // the dwords' bytes as they are (x64 is little-endian): no byte Vec per draw
+    let io_at = copy(std::slice::from_raw_parts(io.as_ptr().cast::<u8>(), io.len() * 4))?;
     let res_at = copy(&[0u8; 256])?;
     note_scalar_probes(this as usize, real, gfx, &io);
     if !gfx {

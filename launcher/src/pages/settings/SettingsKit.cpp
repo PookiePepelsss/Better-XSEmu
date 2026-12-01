@@ -25,13 +25,15 @@ QString notInBuild()
 Row::Row(const QString& label, const QString& help, QWidget* parent)
     : QWidget(parent)
     , m_row(new QHBoxLayout(this))
-    , m_help(new Label(help, Label::Style::Small, Theme::Role::Text2))
-    , m_why(new Label({}, Label::Style::Caption, Theme::Role::Text3))
+    // (the row is their parent from the start: shown while parentless – `setVisible` below runs
+    // before the layout reaches the row – each was a window of its own, flashing at startup)
+    , m_help(new Label(help, Label::Style::Small, Theme::Role::Text2, this))
+    , m_why(new Label({}, Label::Style::Caption, Theme::Role::Text3, this))
 {
-    m_row->setContentsMargins(20, 14, 20, 14);
+    m_row->setContentsMargins(20, 16, 20, 16);
     m_row->setSpacing(24);
     auto* text = new QVBoxLayout;
-    text->setSpacing(3);
+    text->setSpacing(4);
     auto* title = new Label(label, Label::Style::BodyMedium);
     title->setWordWrap(true);
     text->addWidget(title);

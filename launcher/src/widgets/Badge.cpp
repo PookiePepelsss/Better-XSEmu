@@ -82,7 +82,7 @@ QFont Badge::textFont() const
     case Kind::Pill: return Theme::font(12, 500);
     case Kind::Plain: return Theme::font(12, 400);
     case Kind::Chip: return Theme::font(12, 400);
-    case Kind::Outline: return Theme::font(11, 600);
+    case Kind::Outline: return Theme::font(11, 500);
     }
     return Theme::font(12);
 }

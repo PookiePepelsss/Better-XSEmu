@@ -241,6 +241,8 @@ QVariant currentDefault(const AppSettings& st, const KeySpec& spec)
         return st.defaultDeviceType();
     if (k == QLatin1String("overlay"))
         return st.overlayDefault();
+    if (k == QLatin1String("startIn"))
+        return st.startFullscreen() ? QStringLiteral("fullscreen") : QStringLiteral("window");
     if (k == QLatin1String("runner"))
         return st.defaultRunner();
     if (k == QLatin1String("offline"))
@@ -268,6 +270,8 @@ QVariant currentForGame(const AppSettings& st, const QString& titleId, const Key
         return own;
     if (k == QLatin1String("overlay"))
         return st.overlayDefault();
+    if (k == QLatin1String("startIn"))
+        return st.startFullscreen() ? QStringLiteral("fullscreen") : QStringLiteral("window");
     if (spec.kind == KeySpec::Kind::Bool && spec.game && !spec.defaults)
         return false;
     return {};
@@ -279,6 +283,8 @@ void writeDefault(AppSettings& st, const QString& k, const QVariant& v)
         st.setDefaultDeviceType(v.toString());
     else if (k == QLatin1String("overlay"))
         st.setOverlayDefault(v.toBool());
+    else if (k == QLatin1String("startIn"))
+        st.setStartFullscreen(v.toString() == QLatin1String("fullscreen"));
     else if (k == QLatin1String("runner"))
         st.setDefaultRunner(v.toString());
     else if (k == QLatin1String("offline"))
@@ -368,7 +374,7 @@ const QList<KeySpec>& keys()
         {s("overlay"), s("Overlay"), K::Bool, {}},
         {s("runner"), s("Runs with"), K::Runner, {}},
         {s("alwaysWarmUp"), s("Always warm up first"), K::Bool, {}, true, false},
-        {s("startIn"), s("Start in"), K::Choice, {{s("window"), s("Window")}, {s("fullscreen"), s("Fullscreen")}}, true, false, notInBuild},
+        {s("startIn"), s("Start in"), K::Choice, {{s("window"), s("Window")}, {s("fullscreen"), s("Fullscreen")}}},
         {s("lowLatency"), s("Low latency"), K::Bool, {}, true, false, notInBuild},
         {s("offline"), s("Offline mode"), K::Bool, {}, false, true},
         {s("store"), s("Store behaviour"), K::Choice, {{s("offline-error"), s("Offline error")}, {s("not-available"), s("Not available")}}, false, true},

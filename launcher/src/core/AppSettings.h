@@ -79,6 +79,7 @@ public:
         static constexpr const char* SteamGridDbKey = "covers/steamGridDbKey";
         static constexpr const char* ArtLookups = "covers/lookups";
         static constexpr const char* WindowGameBarAutoHide = "ingame/windowBarAutoHide";
+        static constexpr const char* StartFullscreen = "ingame/startFullscreen";
         static constexpr const char* DefaultRunner = "runners/default";
         static constexpr const char* RunnersFolder = "runners/folder";
         static constexpr const char* RunnerLocations = "runners/locations";
@@ -150,6 +151,9 @@ public:
     // auto-hidden until the mouse reaches the top edge (true). Launcher-side only.
     bool windowGameBarAutoHide() const;
     void setWindowGameBarAutoHide(bool on);
+    /// Games start fullscreen (the launcher's F11 state) instead of in the window.
+    bool startFullscreen() const;
+    void setStartFullscreen(bool on);
 
     // The runner a game uses unless its "runner" override names another (Runners ids; "xsemu").
     QString defaultRunner() const;

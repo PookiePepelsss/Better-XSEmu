@@ -13,7 +13,7 @@ InfoNote::InfoNote(const QString& text, Theme::Tone tone, const QString& icon, Q
     , m_label(new Label(text, Label::Style::Small, Theme::Role::Text2))
 {
     auto* h = new QHBoxLayout(this);
-    h->setContentsMargins(42, 11, 16, 11);
+    h->setContentsMargins(40, 12, 16, 12);
     h->addWidget(m_label);
     m_label->setWordWrap(true);
     setSizePolicy(QSizePolicy::Preferred, QSizePolicy::Fixed);

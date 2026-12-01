@@ -161,6 +161,10 @@ bool extract(const QString& zip, const QString& dir, QString* error)
     QStringList reasons;
     for (const QStringList& args : attempts) {
         QProcess p;
+#ifdef Q_OS_WIN
+        // a console tool from this GUI app: no console window of its own (it flashed on screen)
+        p.setCreateProcessArgumentsModifier([](QProcess::CreateProcessArguments* a) { a->flags |= 0x08000000; /* CREATE_NO_WINDOW */ });
+#endif
         p.setProcessChannelMode(QProcess::MergedChannels);
         // Nothing here reads input: a tool that inherits the launcher's stdin can wait for a
         // close that never comes, which is what a test runner's stdin looks like.

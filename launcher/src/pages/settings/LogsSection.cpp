@@ -92,7 +92,7 @@ QWidget* listRow(QWidget* leading, const QString& title, const QString& line, Th
     if (!first)
         v->addWidget(Panel::rule());
     auto* h = new QHBoxLayout;
-    h->setContentsMargins(16, 10, 16, 10);
+    h->setContentsMargins(16, 12, 16, 12);
     h->setSpacing(12);
     h->addWidget(leading, 0, Qt::AlignVCenter);
     auto* text = new QVBoxLayout;

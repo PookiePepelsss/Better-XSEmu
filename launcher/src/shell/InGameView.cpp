@@ -218,11 +218,11 @@ public:
         , m_step2Spin(new Spinner(14))
         , m_step2(new Label(QStringLiteral("Waiting for the first frame"), Label::Style::Small, Theme::Role::HudText))
     {
-        m_title->setFont(Theme::font(18, 600, -0.01));
+        m_title->setFont(Theme::font(18, 500));
         auto* v = new QVBoxLayout(this);
         v->addStretch(1);
         v->addWidget(m_cover, 0, Qt::AlignHCenter);
-        v->addSpacing(22);
+        v->addSpacing(24);
         v->addWidget(m_title, 0, Qt::AlignHCenter);
         v->addSpacing(4);
         v->addWidget(m_subtitle, 0, Qt::AlignHCenter);
@@ -231,10 +231,10 @@ public:
         steps->setFixedWidth(340);
         auto* g = new QVBoxLayout(steps);
         g->setContentsMargins(0, 0, 0, 0);
-        g->setSpacing(10);
+        g->setSpacing(12);
         auto row = [](QWidget* icon, QWidget* extra, Label* text, Label* time) {
             auto* h = new QHBoxLayout;
-            h->setSpacing(10);
+            h->setSpacing(12);
             h->addWidget(icon);
             if (extra)
                 h->addWidget(extra);
@@ -291,7 +291,7 @@ public:
     {
         setFixedSize(360, 228);
         auto* v = new QVBoxLayout(this);
-        v->setContentsMargins(26, 22, 26, 20);
+        v->setContentsMargins(24, 24, 24, 20);
         v->setSpacing(0);
         auto* icon = new QWidget;
         icon->setFixedSize(40, 40);
@@ -299,7 +299,7 @@ public:
         m_icon = icon;
         v->addSpacing(12);
         auto* title = new Label(QStringLiteral("Paused"), Label::Style::SectionTitle, Theme::Role::HudText);
-        title->setFont(Theme::font(18, 600, -0.01));
+        title->setFont(Theme::font(18, 500));
         v->addWidget(title, 0, Qt::AlignHCenter);
         v->addSpacing(8);
         m_text->setWordWrap(true);
@@ -317,7 +317,7 @@ public:
         buttons->addWidget(s);
         buttons->addStretch(1);
         v->addLayout(buttons);
-        v->addSpacing(14);
+        v->addSpacing(16);
         v->addWidget(new Label(QStringLiteral("F1 resumes · F3 overlay · F11 fullscreen"), Label::Style::Caption, Theme::Role::HudText2), 0, Qt::AlignHCenter);
         connect(r, &Button::clicked, this, resume);
         connect(s, &Button::clicked, this, stop);
@@ -373,7 +373,7 @@ public:
         outer->addWidget(m_card, 0, Qt::AlignHCenter);
         outer->addStretch(1);
         auto* v = new QVBoxLayout(m_card);
-        v->setContentsMargins(24, 24, 24, 22);
+        v->setContentsMargins(24, 24, 24, 24);
         v->setSpacing(0);
         m_iconTile->setFixedSize(36, 36);
         m_iconTile->installEventFilter(this);
@@ -389,7 +389,7 @@ public:
         v->addWidget(m_message);
         v->addSpacing(8);
         auto* bv = new QVBoxLayout(m_box);
-        bv->setContentsMargins(12, 10, 12, 11);
+        bv->setContentsMargins(12, 12, 12, 12);
         bv->setSpacing(4);
         m_path->setTextInteractionFlags(Qt::TextSelectableByMouse);
         m_caption->setWordWrap(true);
@@ -659,7 +659,7 @@ InGameView::InGameView(Services& services, QWidget* parent)
     h->addSpacing(2);
     h->addWidget(m_cover);
     h->addWidget(m_title);
-    h->addSpacing(6);
+    h->addSpacing(8);
     auto* runnerIcon = new IconView(QStringLiteral("runner"), Theme::Role::Text3, 12);
     h->addWidget(runnerIcon);
     m_runner->setObjectName(QStringLiteral("barRunner"));

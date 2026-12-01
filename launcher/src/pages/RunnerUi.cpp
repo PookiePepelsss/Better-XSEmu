@@ -79,7 +79,8 @@ void updatePrecacheBadge(Badge* badge, const RunnerSpec& spec, bool coreWarmupEn
     if (coreDisabled)
         text += QStringLiteral(" (off in this build)");
     badge->setText(text);
-    badge->setTone(supported && !coreDisabled ? Theme::Tone::Success : Theme::Tone::Neutral);
+    // quiet when it works (most runners), coloured only for the one that cannot precache
+    badge->setTone(supported && !coreDisabled ? Theme::Tone::Neutral : Theme::Tone::Warning);
     badge->setToolTip(coreDisabled ? QStringLiteral("The XSEmu Core warm-up is turned off in this build.")
                                    : supported ? spec.precacheNote : spec.precacheUnsupportedReason());
 }
@@ -234,11 +235,11 @@ void confirmInstall(QWidget* window, Services& s, const QString& runnerId, std::
                            Label::Style::Small, Theme::Role::Text2);
     lead->setWordWrap(true);
     d->body()->addWidget(lead);
-    d->body()->addSpacing(14);
+    d->body()->addSpacing(16);
 
     auto* table = new Card(Card::Kind::Sunken, Metrics::RadiusLg);
     auto* g = new QGridLayout(table);
-    g->setContentsMargins(14, 12, 14, 12);
+    g->setContentsMargins(16, 12, 16, 12);
     g->setHorizontalSpacing(16);
     g->setVerticalSpacing(8);
     QList<QPair<QString, QString>> rows{{QStringLiteral("Source"), spec->sourceLabel()},
@@ -264,7 +265,7 @@ void confirmInstall(QWidget* window, Services& s, const QString& runnerId, std::
     }
     d->body()->addWidget(table);
     if ((upstream && !st.updateVerified) || (repair && !st.repairVerified)) {
-        d->body()->addSpacing(10);
+        d->body()->addSpacing(12);
         d->body()->addWidget(new InfoNote(QStringLiteral("This release publishes no SHA-256, so the download cannot be checked against the publisher's hash. "
                                                          "XSEmu Launcher still keeps your working copy until the new one is unpacked and its program is found."),
                                           Theme::Tone::Warning, QStringLiteral("warning")));
@@ -286,7 +287,7 @@ void confirmInstall(QWidget* window, Services& s, const QString& runnerId, std::
     for (const QString& note : {build ? spec->buildNote : QString(), spec->note}) {
         if (note.isEmpty())
             continue;
-        d->body()->addSpacing(10);
+        d->body()->addSpacing(12);
         auto* l = new Label(note, Label::Style::Caption, Theme::Role::Text3);
         l->setWordWrap(true);
         d->body()->addWidget(l);
@@ -322,11 +323,11 @@ QWidget* versionRow(Services& s, const RunnerSpec& spec, const RunnerUpdate::Ent
     auto* row = new Card(Card::Kind::Sunken, Metrics::RadiusLg);
     row->setObjectName(QStringLiteral("version-%1-%2").arg(spec.id, label));
     auto* h = new QHBoxLayout(row);
-    h->setContentsMargins(14, 10, 12, 10);
+    h->setContentsMargins(16, 12, 12, 12);
     h->setSpacing(12);
 
     auto* text = new QVBoxLayout;
-    text->setSpacing(3);
+    text->setSpacing(4);
     auto* title = new QHBoxLayout;
     title->setSpacing(8);
     title->addWidget(new Label(label, Label::Style::SmallStrong));
@@ -398,7 +399,7 @@ void openVersionPicker(QWidget* window, Services& s, const QString& runnerId)
                            Label::Style::Small, Theme::Role::Text2);
     lead->setWordWrap(true);
     d->body()->addWidget(lead);
-    d->body()->addSpacing(6);
+    d->body()->addSpacing(8);
     auto* note = new Label({}, Label::Style::Caption, Theme::Role::Text3);
     note->setObjectName(QStringLiteral("versionPickerNote"));
     note->setWordWrap(true);
@@ -489,11 +490,11 @@ void confirmVersion(QWidget* window, Services& s, const QString& runnerId, const
                            Label::Style::Small, Theme::Role::Text2);
     lead->setWordWrap(true);
     d->body()->addWidget(lead);
-    d->body()->addSpacing(14);
+    d->body()->addSpacing(16);
 
     auto* table = new Card(Card::Kind::Sunken, Metrics::RadiusLg);
     auto* g = new QGridLayout(table);
-    g->setContentsMargins(14, 12, 14, 12);
+    g->setContentsMargins(16, 12, 16, 12);
     g->setHorizontalSpacing(16);
     g->setVerticalSpacing(8);
     const QList<QPair<QString, QString>> rows{{QStringLiteral("Source"), spec.sourceLabel()},
@@ -513,13 +514,13 @@ void confirmVersion(QWidget* window, Services& s, const QString& runnerId, const
     }
     d->body()->addWidget(table);
     if (older) {
-        d->body()->addSpacing(10);
+        d->body()->addSpacing(12);
         d->body()->addWidget(new InfoNote(QStringLiteral("%1 is older than %2, which is installed now. Installing it is allowed, and Roll back on the runner's card returns to %2.")
                                               .arg(label, have),
                                           Theme::Tone::Warning, QStringLiteral("warning")));
     }
     if (release && !version.verified()) {
-        d->body()->addSpacing(10);
+        d->body()->addSpacing(12);
         d->body()->addWidget(new InfoNote(QStringLiteral("This release publishes no SHA-256, so the download cannot be checked against the publisher's hash. "
                                                          "XSEmu Launcher still keeps your working copy until the new one is unpacked and its program is found."),
                                           Theme::Tone::Warning, QStringLiteral("warning")));
@@ -565,11 +566,11 @@ void changeLocation(QWidget* window, Services& s, const QString& runnerId, const
                            Label::Style::Small, Theme::Role::Text2);
     lead->setWordWrap(true);
     d->body()->addWidget(lead);
-    d->body()->addSpacing(14);
+    d->body()->addSpacing(16);
 
     auto* table = new Card(Card::Kind::Sunken, Metrics::RadiusLg);
     auto* g = new QGridLayout(table);
-    g->setContentsMargins(14, 12, 14, 12);
+    g->setContentsMargins(16, 12, 16, 12);
     g->setHorizontalSpacing(16);
     g->setVerticalSpacing(8);
     auto addRow = [g](int row, const QString& name, QWidget* value) {
@@ -589,8 +590,8 @@ void changeLocation(QWidget* window, Services& s, const QString& runnerId, const
     d->body()->addWidget(table);
 
     auto* browseRow = new QHBoxLayout;
-    browseRow->setContentsMargins(0, 10, 0, 0);
-    auto* browse = new Button(QStringLiteral("Choose folder..."), Button::Variant::Secondary, Button::Size::Small, QStringLiteral("folder"));
+    browseRow->setContentsMargins(0, 12, 0, 0);
+    auto* browse = new Button(QStringLiteral("Choose folder…"), Button::Variant::Secondary, Button::Size::Small, QStringLiteral("folder"));
     browse->setObjectName(QStringLiteral("locationBrowse"));
     browseRow->addWidget(browse);
     browseRow->addStretch(1);
@@ -598,7 +599,7 @@ void changeLocation(QWidget* window, Services& s, const QString& runnerId, const
 
     auto* low = new InfoNote({}, Theme::Tone::Warning, QStringLiteral("warning"));
     low->setObjectName(QStringLiteral("locationLowSpace"));
-    d->body()->addSpacing(10);
+    d->body()->addSpacing(12);
     d->body()->addWidget(low);
 
     ChoiceCard* move = nullptr;
@@ -628,7 +629,7 @@ void changeLocation(QWidget* window, Services& s, const QString& runnerId, const
     auto* why = new InfoNote(busy, Theme::Tone::Danger, QStringLiteral("warning"));
     why->setObjectName(QStringLiteral("locationBusy"));
     why->setVisible(!busy.isEmpty());
-    d->body()->addSpacing(10);
+    d->body()->addSpacing(12);
     d->body()->addWidget(why);
 
     auto* cancel = new Button(QStringLiteral("Cancel"), Button::Variant::Secondary, Button::Size::Small);
@@ -723,10 +724,10 @@ void confirmRemoveCustomRunner(QWidget* window, Services& s, const QString& runn
                            Label::Style::Small, Theme::Role::Text2);
     lead->setWordWrap(true);
     d->body()->addWidget(lead);
-    d->body()->addSpacing(14);
+    d->body()->addSpacing(16);
     auto* table = new Card(Card::Kind::Sunken, Metrics::RadiusLg);
     auto* g = new QGridLayout(table);
-    g->setContentsMargins(14, 12, 14, 12);
+    g->setContentsMargins(16, 12, 16, 12);
     g->setHorizontalSpacing(16);
     g->setVerticalSpacing(8);
     auto addRow = [g](int row, const QString& name, const QString& value) {

@@ -585,6 +585,7 @@ dependencies = [
  "xcl-bcpack",
  "xcl-cgbj",
  "xcl-dxil",
+ "zlib-rs",
 ]
 
 [[package]]

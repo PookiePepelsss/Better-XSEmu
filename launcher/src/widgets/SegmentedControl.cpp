@@ -57,7 +57,7 @@ QList<QRect> SegmentedControl::segmentRects() const
 {
     // Natural widths first, then one squeeze if the card a control sits in is narrower than its
     // labels: a settings card must be free to shrink, or it takes the whole page's layout with it.
-    const QFontMetrics fm(Theme::font(12, 600));
+    const QFontMetrics fm(Theme::font(12, 500));
     QList<int> widths;
     int natural = 4;
     for (const QString& item : m_items) {
@@ -81,7 +81,7 @@ QSize SegmentedControl::sizeHint() const
 {
     int w = 4;
     for (const QString& s : m_items)
-        w += QFontMetrics(Theme::font(12, 600)).horizontalAdvance(s) + 20;
+        w += QFontMetrics(Theme::font(12, 500)).horizontalAdvance(s) + 20;
     return {w, 28};
 }
 

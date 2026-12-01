@@ -42,10 +42,10 @@ ProfileCard::ProfileCard(const QString& title, QWidget* parent)
 {
     setShadow(false);
     auto* v = new QVBoxLayout(this);
-    v->setContentsMargins(18, 14, 18, 4);
+    v->setContentsMargins(20, 16, 20, 4);
     v->setSpacing(0);
     auto* head = new QHBoxLayout;
-    head->setContentsMargins(0, 0, 0, 6);
+    head->setContentsMargins(0, 0, 0, 8);
     head->addWidget(new Label(title, Label::Style::CapsMedium, Theme::Role::Text3));
     head->addStretch(1);
     head->addWidget(m_trailing);
@@ -77,16 +77,16 @@ void ProfileCard::addRow(const QString& label, const QString& value, const QStri
         m_rows->addWidget(new Hairline);
     auto* row = new QWidget;
     auto* h = new QHBoxLayout(row);
-    h->setContentsMargins(0, 9, 0, 9);
+    h->setContentsMargins(0, 8, 0, 8);
     h->setSpacing(12);
     auto* name = wrapped(label, Label::Style::Small, Theme::Role::Text2);
     name->setFixedWidth(140);
     h->addWidget(name, 0, Qt::AlignTop);
 
     auto* right = new QVBoxLayout;
-    right->setSpacing(3);
+    right->setSpacing(4);
     auto* line = new QHBoxLayout;
-    line->setSpacing(6);
+    line->setSpacing(8);
     const bool muted = !notApplied.isEmpty();
     if (!from.isEmpty()) {
         line->addWidget(wrapped(from, Label::Style::Small, Theme::Role::Text3));
@@ -113,6 +113,6 @@ void ProfileCard::addMessage(const QString& text)
     if (m_count++ > 0)
         m_rows->addWidget(new Hairline);
     auto* l = wrapped(text, Label::Style::Small, Theme::Role::Text3);
-    l->setContentsMargins(0, 9, 0, 11);
+    l->setContentsMargins(0, 8, 0, 12);
     m_rows->addWidget(l);
 }

@@ -62,7 +62,7 @@ void PageHeader::resizeEvent(QResizeEvent* event)
     if (stacked) {
         m_row->removeWidget(m_actions);
         m_outer->addWidget(m_actions);
-        m_actionsRow->setContentsMargins(0, 10, 0, 0);
+        m_actionsRow->setContentsMargins(0, 12, 0, 0);
     } else {
         m_outer->removeWidget(m_actions);
         m_row->addWidget(m_actions, 0, Qt::AlignVCenter);

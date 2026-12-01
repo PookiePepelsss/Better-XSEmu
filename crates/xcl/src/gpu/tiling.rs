@@ -463,11 +463,37 @@ impl Chain {
     /// linear rows of level `i` → its place in array slice `slice` (`dst`, `slice_bytes` long)
     pub fn tile_level(&self, dst: &mut [u8], i: usize, slice: usize, linear: &[u8]) {
         let l = self.levels[i];
-        let e = 1usize << self.layout.elem_log2;
-        for y in 0..l.height {
-            for x in 0..l.width {
-                let o = self.element_at(&l, x, y, slice);
-                dst[o..o + e].copy_from_slice(&linear[(y * l.width + x) * e..][..e]);
+        let t = &self.layout;
+        let e = 1usize << t.elem_log2;
+        let row = l.width * e;
+        if row == 0 {
+            return;
+        }
+        if t.mode == 0 && t.base_xor == 0 && l.origin == (0, 0) {
+            // linear: one copy per row (as `detile_level`)
+            for y in 0..l.height {
+                let o = self.element_at(&l, 0, y, slice);
+                dst[o..o + row].copy_from_slice(&linear[y * row..][..row]);
+            }
+            return;
+        }
+        // `element_at` split as in `detile_level`: per element two lookups and an XOR
+        let hi = |tab: &[u32], c: usize, b: usize| tab[(c / b) % tab.len()];
+        let pitch_blocks = l.pitch.div_ceil(t.block_w);
+        let columns: Vec<(usize, u32)> = (0..l.width)
+            .map(|x| {
+                let x = x + l.origin.0;
+                (x / t.block_w, t.ox[x % t.block_w] ^ hi(&t.hx, x, t.block_w))
+            })
+            .collect();
+        let z = t.oz[slice % t.block_d] ^ hi(&t.hz, slice, t.block_d);
+        for (y, src) in linear[..l.height * row].chunks_exact(row).enumerate() {
+            let y = y + l.origin.1;
+            let row_blocks = (y / t.block_h) * pitch_blocks;
+            let yz = t.oy[y % t.block_h] ^ hi(&t.hy, y, t.block_h) ^ z;
+            for (&(block_x, x), s) in columns.iter().zip(src.chunks_exact(e)) {
+                let o = l.offset + (row_blocks + block_x) * t.block_bytes + ((x ^ yz) as usize ^ t.base_xor);
+                dst[o..o + e].copy_from_slice(s);
             }
         }
     }
@@ -581,6 +607,40 @@ mod tests {
         want[len / 4 * 4..].fill(0);
         assert_eq!(c.detile_level(&mem[..top.start + len], 0, 0), want);
         assert_eq!(c.detile_level(&mem[..top.start], 0, 0), vec![0; top.len()]);
+    }
+
+    #[test]
+    fn tile_level_matches_element_by_element() {
+        let modes = MODES.iter().copied().chain([0]);
+        for mode in modes {
+            for e in 0..5u32 {
+                for cfg in configs() {
+                    for xor in [false, true] {
+                        let mut lay = Layout::new(mode, e, cfg).unwrap();
+                        if xor {
+                            lay.base_xor = (lay.block_bytes / 2) & !((1 << e) - 1);
+                        }
+                        let c = Chain::new(lay, 77, 45, 1, 7);
+                        let es = 1usize << e;
+                        for (k, l) in c.levels.iter().enumerate() {
+                            let lin: Vec<u8> = (0..l.width * l.height * es).map(|i| (i * 131 % 251) as u8 | 1).collect();
+                            for slice in [0, 3] {
+                                let mut want = vec![0u8; c.slice_bytes];
+                                for y in 0..l.height {
+                                    for x in 0..l.width {
+                                        let o = c.element_at(l, x, y, slice);
+                                        want[o..o + es].copy_from_slice(&lin[(y * l.width + x) * es..][..es]);
+                                    }
+                                }
+                                let mut got = vec![0u8; c.slice_bytes];
+                                c.tile_level(&mut got, k, slice, &lin);
+                                assert!(got == want, "mode {mode} e {e} {cfg:?} xor {xor} level {k} slice {slice}");
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     #[test]

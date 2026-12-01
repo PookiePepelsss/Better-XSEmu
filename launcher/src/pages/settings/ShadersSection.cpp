@@ -65,7 +65,7 @@ QWidget* SettingsSections::shaders(Services& s)
     ph->setContentsMargins(0, 12, 0, 12);
     ph->setSpacing(8);
     auto* path = new SettingsKit::PathField;
-    auto* change = new Button(QStringLiteral("Change..."), Button::Variant::Secondary, Button::Size::Small);
+    auto* change = new Button(QStringLiteral("Change…"), Button::Variant::Secondary, Button::Size::Small);
     auto* reset = new Button(QStringLiteral("Use default"), Button::Variant::Ghost, Button::Size::Small);
     ph->addWidget(path, 1);
     ph->addWidget(reset);
@@ -77,7 +77,7 @@ QWidget* SettingsSections::shaders(Services& s)
 
     auto* size = new Label({}, Label::Style::SmallStrong);
     auto* open = new Button(QStringLiteral("Open folder"), Button::Variant::Secondary, Button::Size::Small);
-    auto* clear = new Button(QStringLiteral("Clear cache..."), Button::Variant::DangerSecondary, Button::Size::Small);
+    auto* clear = new Button(QStringLiteral("Clear cache…"), Button::Variant::DangerSecondary, Button::Size::Small);
     clear->setObjectName(QStringLiteral("clearShaderCache"));
     SettingsKit::Row* sizeRow = sec.row(QStringLiteral("Cache size"));
     sizeRow->addControl(size);
@@ -95,8 +95,8 @@ QWidget* SettingsSections::shaders(Services& s)
         pathNote->setText(fromEnv ? QStringLiteral("Set by XCL_DXIL_CACHE in the environment.") : QString());
         pathNote->setVisible(fromEnv);
         if (!s.shaderCache.hasSnapshot() || info.dxilDir != dir) {
-            sizeRow->setHelp(QStringLiteral("Reading the cache..."));
-            size->setText(QStringLiteral("Measuring..."));
+            sizeRow->setHelp(QStringLiteral("Reading the cache…"));
+            size->setText(QStringLiteral("Measuring…"));
             clear->setEnabled(false);
             return;
         }
@@ -161,7 +161,7 @@ QWidget* SettingsSections::shaders(Services& s)
             // deleting a large cache takes a while, so it runs off the UI thread
             confirm->setEnabled(false);
             cancel->setEnabled(false);
-            confirm->setText(QStringLiteral("Clearing..."));
+            confirm->setText(QStringLiteral("Clearing…"));
             const QPointer<Dialog> dialog = d;
             const QPointer<ShaderCacheMonitor> monitor = &s.shaderCache;
             const QString dir = Paths::dxilCacheDir();

@@ -102,10 +102,10 @@ Dialog::Dialog(QWidget* window, int width)
     m_card->setObjectName(QStringLiteral("dialogCard"));
     m_scroll->setObjectName(QStringLiteral("dialogBody"));
     auto* v = new QVBoxLayout(m_card);
-    v->setContentsMargins(24, 24, 24, 22);
+    v->setContentsMargins(24, 24, 24, 24);
     v->setSpacing(0);
     m_header->setContentsMargins(0, 0, 0, 12);
-    m_header->setSpacing(10);
+    m_header->setSpacing(12);
     m_header->parentWidget()->hide();
     v->addWidget(m_header->parentWidget());
     m_body->setContentsMargins(0, 0, 0, 0);
@@ -116,7 +116,7 @@ Dialog::Dialog(QWidget* window, int width)
     m_scroll->viewport()->setAutoFillBackground(false);
     m_scroll->widget()->setAutoFillBackground(false);
     v->addWidget(m_scroll, 1);
-    m_buttons->setContentsMargins(0, 22, 0, 0);
+    m_buttons->setContentsMargins(0, 24, 0, 0);
     m_buttons->setSpacing(8);
     m_buttons->addStretch(1);
     m_buttons->parentWidget()->hide();

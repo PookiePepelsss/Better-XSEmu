@@ -140,8 +140,9 @@ NavHighlight::NavHighlight(QButtonGroup* group, QWidget* host)
     , m_anim(new QPropertyAnimation(this, "geometry", this))
 {
     setAttribute(Qt::WA_TransparentForMouseEvents);
-    m_anim->setDuration(Motion::Base + 40);
-    m_anim->setEasingCurve(QEasingCurve::OutQuart);
+    // short and without OutQuart's long tail, which crawled its last pixel well after it looked done
+    m_anim->setDuration(Motion::Fast + 40);
+    m_anim->setEasingCurve(QEasingCurve::OutCubic);
     lower();
     hide();
     connect(group, &QButtonGroup::buttonToggled, this, [this](QAbstractButton*, bool on) {

@@ -122,20 +122,20 @@ void open(QWidget* window, Services& s, SettingsProfile::Profile profile, const 
     b->addSpacing(8);
     auto* box = new Card(Card::Kind::Sunken, Metrics::RadiusLg);
     auto* bv = new QVBoxLayout(box);
-    bv->setContentsMargins(12, 10, 12, 10);
+    bv->setContentsMargins(12, 12, 12, 12);
     auto* codeText = new Label({}, Label::Style::Mono, Theme::Role::Text);
     codeText->setObjectName(QStringLiteral("shareCode"));
     codeText->setWordWrap(true);
     bv->addWidget(codeText);
     b->addWidget(box);
-    b->addSpacing(6);
+    b->addSpacing(8);
     auto* length = new Label({}, Label::Style::Caption, Theme::Role::Text3);
     length->setWordWrap(true);
     b->addWidget(length);
-    b->addSpacing(14);
+    b->addSpacing(16);
     b->addWidget(new InfoNote(QStringLiteral("Only the settings above are shared. Paths, keys, your library, play time and warm-up history stay on this PC.")));
 
-    auto* save = new Button(QStringLiteral("Save file..."), Button::Variant::Secondary, Button::Size::Small, QStringLiteral("download"));
+    auto* save = new Button(QStringLiteral("Save file…"), Button::Variant::Secondary, Button::Size::Small, QStringLiteral("download"));
     auto* done = new Button(QStringLiteral("Done"), Button::Variant::Secondary, Button::Size::Small);
     auto* copy = new Button(QStringLiteral("Copy code"), Button::Variant::Primary, Button::Size::Small);
     copy->setObjectName(QStringLiteral("copyShareCode"));
@@ -205,14 +205,14 @@ void SettingsShare::openForDefaults(QWidget* window, Services& s)
 void SettingsShare::addSettingsRows(const SettingsKit::Section& sec, Services& s)
 {
     sec.caps(QStringLiteral("Share settings"));
-    auto* share = new Button(QStringLiteral("Share..."), Button::Variant::Secondary, Button::Size::Small);
+    auto* share = new Button(QStringLiteral("Share…"), Button::Variant::Secondary, Button::Size::Small);
     share->setObjectName(QStringLiteral("shareDefaults"));
     QObject::connect(share, &Button::clicked, share, [share, &s] { openForDefaults(share->window(), s); });
     sec.row(QStringLiteral("Share settings"),
             QStringLiteral("Your emulator defaults as a code to paste in a chat, or a .xsemu-settings file. Paths and keys are never included."), share);
     auto* paste = new Button(QStringLiteral("Paste code"), Button::Variant::Secondary, Button::Size::Small);
     paste->setToolTip(QStringLiteral("Ctrl+Shift+V"));
-    auto* file = new Button(QStringLiteral("Open file..."), Button::Variant::Secondary, Button::Size::Small);
+    auto* file = new Button(QStringLiteral("Open file…"), Button::Variant::Secondary, Button::Size::Small);
     QObject::connect(paste, &Button::clicked, paste, [paste, &s] { SettingsImport::fromClipboard(paste->window(), s); });
     QObject::connect(file, &Button::clicked, file, [file, &s] { SettingsImport::chooseFile(file->window(), s); });
     SettingsKit::Row* row = sec.row(QStringLiteral("Import settings"),

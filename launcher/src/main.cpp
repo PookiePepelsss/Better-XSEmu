@@ -6,8 +6,27 @@
 #include "widgets/Icon.h"
 
 #include <QApplication>
+#include <QEvent>
 #include <QTextStream>
 #include <QTimer>
+#include <QWidget>
+
+namespace {
+// A dropdown's popup is a square native window under the rounded list (`Theme::styleSheet`), which
+// showed its corners: made frameless and see-through before it first shows, only the list is seen.
+class RoundPopups : public QObject {
+public:
+    bool eventFilter(QObject* o, QEvent* e) override
+    {
+        if (e->type() == QEvent::Polish && o->inherits("QComboBoxPrivateContainer")) {
+            auto* w = static_cast<QWidget*>(o);
+            w->setWindowFlags(w->windowFlags() | Qt::FramelessWindowHint | Qt::NoDropShadowWindowHint);
+            w->setAttribute(Qt::WA_TranslucentBackground);
+        }
+        return false;
+    }
+};
+}
 
 int main(int argc, char** argv)
 {
@@ -39,6 +58,7 @@ int main(int argc, char** argv)
 
     Theme::instance().install(app);
     SmoothScroll::install(app);
+    app.installEventFilter(new RoundPopups);
     QApplication::setWindowIcon(Icon::appIcon());
     Services services;
     MainWindow window(services);

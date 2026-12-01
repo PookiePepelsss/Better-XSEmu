@@ -10,7 +10,6 @@
 namespace {
 constexpr int Cell = 3;
 constexpr int Pitch = 4;
-constexpr int SweepMs = 2400;
 }
 
 PixelBar::PixelBar(Size size, QWidget* parent)
@@ -110,14 +109,6 @@ void PixelBar::paintEvent(QPaintEvent*)
         filled = qMin(cols, 4);
     const bool complete = shown >= 0.999;
 
-    // the sweep: a band about a fifth of the bar wide crossing the fill every 2.4 s
-    double sweepCentre = -1e9;
-    const double band = qMax(6.0, filled * 0.3);
-    if (m_live && m_clock.isValid()) {
-        const double t = double(m_clock.elapsed() % SweepMs) / SweepMs;
-        sweepCentre = -band + t * (filled + 2 * band);
-    }
-
     for (int col = 0; col < cols; ++col) {
         QColor color = track;
         if (col < filled) {
@@ -126,12 +117,8 @@ void PixelBar::paintEvent(QPaintEvent*)
             double a = 1.0;
             if (!complete && filled >= 4)
                 a = fromEdge == 0 ? 0.2 : fromEdge == 1 ? 0.4 : fromEdge == 2 ? 0.67 : 1.0;
+            // (no sweep: the moving edge already says the work is live)
             color = Motion::mix(track, fill, a);
-            if (m_live) {
-                const double d = qAbs(col - sweepCentre) / band;
-                if (d < 1.0)
-                    color = Motion::mix(color, QColor(255, 255, 255), 0.5 * (1.0 - d) * a);
-            }
         }
         for (int row = 0; row < rows; ++row)
             p.fillRect(QRect(col * Pitch, row * Pitch, Cell, cellH), color);

@@ -97,8 +97,8 @@ public:
     {
         setCursor(Qt::PointingHandCursor);
         auto* v = new QVBoxLayout(this);
-        v->setContentsMargins(12, 11, 12, 13);
-        v->setSpacing(9);
+        v->setContentsMargins(12, 12, 12, 12);
+        v->setSpacing(8);
         auto* top = new QHBoxLayout;
         top->setSpacing(8);
         top->addWidget(m_label, 1);
@@ -243,15 +243,15 @@ Sidebar::Sidebar(Services& services, QWidget* parent)
 {
     setFixedWidth(Metrics::Sidebar);
     auto* v = new QVBoxLayout(this);
-    v->setContentsMargins(12, 4, 13, 0);
+    v->setContentsMargins(12, 4, 12, 0);
     v->setSpacing(2);
 
     auto* brand = new QHBoxLayout;
     brand->setContentsMargins(8, 0, 2, 0);
-    brand->setSpacing(10);
+    brand->setSpacing(12);
     brand->addWidget(new BrandMark(20));
     auto* name = new Label(QStringLiteral("XSEmu"), Label::Style::Title);
-    const auto nameFont = [name] { name->setFont(Theme::font(15, 600, -0.013)); };
+    const auto nameFont = [name] { name->setFont(Theme::font(15, 500)); };
     nameFont();
     connect(&Theme::instance(), &Theme::changed, name, nameFont);
     brand->addWidget(name);
@@ -263,7 +263,7 @@ Sidebar::Sidebar(Services& services, QWidget* parent)
     brandRow->setFixedHeight(32);
     brandRow->setLayout(brand);
     v->addWidget(brandRow);
-    v->addSpacing(22);
+    v->addSpacing(24);
 
     auto* group = new QButtonGroup(this);
     group->setExclusive(true);

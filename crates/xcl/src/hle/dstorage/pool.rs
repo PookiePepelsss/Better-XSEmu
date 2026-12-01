@@ -167,6 +167,7 @@ struct Lane {
     hold: bool,
 }
 
+#[derive(Clone, Copy)]
 enum Choice {
     Turn,
     Ahead(usize),
@@ -389,14 +390,16 @@ impl State {
     /// The next piece of work: the priority by `Share`, then the next of its queues with work.
     fn take(&mut self, workers: usize) -> Option<Job> {
         let room = read_ahead_room().saturating_sub(self.held);
+        // each lane's choice once (it scans the lane's queue): it was asked again for the pick
+        let choices: Vec<Option<Choice>> = self.lanes.iter().map(|l| l.choice(room, workers)).collect();
         let mut ready = [false; 4];
-        for l in &self.lanes {
-            ready[l.level] |= l.choice(room, workers).is_some();
+        for (l, c) in self.lanes.iter().zip(&choices) {
+            ready[l.level] |= c.is_some();
         }
         let level = self.share.pick(ready)?;
         let n = self.lanes.len();
         let start = self.lanes.iter().position(|l| l.id == self.last[level]).map_or(0, |i| i + 1);
-        let (i, choice) = (0..n).map(|k| (start + k) % n).filter(|&i| self.lanes[i].level == level).find_map(|i| self.lanes[i].choice(room, workers).map(|c| (i, c)))?;
+        let (i, choice) = (0..n).map(|k| (start + k) % n).filter(|&i| self.lanes[i].level == level).find_map(|i| choices[i].map(|c| (i, c)))?;
         self.last[level] = self.lanes[i].id;
         let now = Instant::now();
         let lane = &mut self.lanes[i];

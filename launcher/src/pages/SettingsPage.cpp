@@ -46,10 +46,10 @@ SettingsPage::SettingsPage(Services& services, QWidget* parent)
     row->setSpacing(0);
     auto* nav = new SubNav;
     auto* nv = new QVBoxLayout(nav);
-    nv->setContentsMargins(12, Metrics::S12 - 4, 13, 16);
+    nv->setContentsMargins(12, Metrics::S12 - 4, 12, 16);
     nv->setSpacing(2);
     auto* navTitle = new Label(QStringLiteral("Settings"), Label::Style::Title);
-    navTitle->setContentsMargins(8, 0, 0, 10);
+    navTitle->setContentsMargins(8, 0, 0, 12);
     nv->addWidget(navTitle);
     auto* group = new QButtonGroup(this);
     // the sections in Section order, then how the column groups them
@@ -81,7 +81,7 @@ SettingsPage::SettingsPage(Services& services, QWidget* parent)
     auto* footer = new Label(QStringLiteral("Changes save as you make them. Console and graphics changes apply on the next launch."),
                              Label::Style::Caption, Theme::Role::Text3);
     footer->setWordWrap(true);
-    footer->setContentsMargins(10, 0, 10, 4);
+    footer->setContentsMargins(12, 0, 12, 4);
     nv->addWidget(footer);
     row->addWidget(nav);
 

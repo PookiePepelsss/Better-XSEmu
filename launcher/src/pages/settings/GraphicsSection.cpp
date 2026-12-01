@@ -38,7 +38,9 @@ QWidget* SettingsSections::graphics(Services& s)
 
     sec.caps(QStringLiteral("Window"));
     auto* start = new SegmentedControl({QStringLiteral("Window"), QStringLiteral("Fullscreen")});
-    sec.row(QStringLiteral("Start games in"), {}, start)->setUnavailable(QStringLiteral("Games start in a window; F11 switches. Choosing is not in this launcher build yet."));
+    start->setCurrentIndex(s.settings.startFullscreen() ? 1 : 0);
+    QObject::connect(start, &SegmentedControl::currentChanged, sec.page, [&s](int i) { s.settings.setStartFullscreen(i == 1); });
+    sec.row(QStringLiteral("Start games in"), QStringLiteral("F11 switches while a game runs."), start);
     auto* bar = SettingsKit::dropdown({{QStringLiteral("Always shown"), false}, {QStringLiteral("Auto-hide"), true}}, s.settings.windowGameBarAutoHide(), 160);
     QObject::connect(bar, &QComboBox::activated, sec.page, [&s, bar] { s.settings.setWindowGameBarAutoHide(bar->currentData().toBool()); });
     sec.row(QStringLiteral("Game bar in a window"), QStringLiteral("The bar is also the window's title bar, so it stays by default."), bar);

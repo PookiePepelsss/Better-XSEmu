@@ -290,7 +290,9 @@ fn recent_groups() -> [u64; super::pso_sched::RECENT_GROUPS] {
 }
 
 /// stand-in handed to the title → its real pipeline
-static PENDING: Mutex<Option<HashMap<usize, Arc<Pending>>>> = Mutex::new(None);
+// (read on every bind and resolve, written only when a stand-in is made or goes: readers
+// no longer wait on each other)
+static PENDING: std::sync::RwLock<Option<HashMap<usize, Arc<Pending>>>> = std::sync::RwLock::new(None);
 
 /// A build finished (`real`: its pipeline, 0 = failed; `fast`: one of the fast tier,
 /// `dxc::fast_tier`). The first pipeline is used at once; an optimized one replaces a fast one.
@@ -361,7 +363,7 @@ static NEVER_FIT_RETRIED: AtomicUsize = AtomicUsize::new(0);
 /// (`Pending::never_fit`) and whose driver compile `fits` now wait for a bind to build them
 /// again, as after `release_used`: the number of them. One refused again goes back to waiting.
 fn retry_never_fits(fits: impl Fn(u64) -> bool) -> usize {
-    let refused: Vec<Arc<Pending>> = PENDING.lock().unwrap().as_ref().map_or_else(Vec::new, |m| m.values().filter(|p| p.never_fit.load(Ordering::Acquire) != 0).cloned().collect());
+    let refused: Vec<Arc<Pending>> = PENDING.read().unwrap().as_ref().map_or_else(Vec::new, |m| m.values().filter(|p| p.never_fit.load(Ordering::Acquire) != 0).cloned().collect());
     let mut again = 0;
     for p in refused {
         let cost = p.never_fit.load(Ordering::Acquire);
@@ -557,7 +559,7 @@ pub(super) fn start_code_release() {
                 }
                 // (a member of a pass chain stays: while one is not built no pass of its chain
                 // runs, `pass_chain`)
-                let built: Vec<(usize, Arc<Pending>)> = PENDING.lock().unwrap().as_ref().map_or_else(Vec::new, |m| m.iter().filter(|(_, p)| (p.compute || graphics) && p.real.load(Ordering::Acquire) != 0).map(|(&standin, p)| (standin, p.clone())).collect());
+                let built: Vec<(usize, Arc<Pending>)> = PENDING.read().unwrap().as_ref().map_or_else(Vec::new, |m| m.iter().filter(|(_, p)| (p.compute || graphics) && p.real.load(Ordering::Acquire) != 0).map(|(&standin, p)| (standin, p.clone())).collect());
                 // (PENDING is free again here: `pass_chain` takes it under its own lock)
                 let all: Vec<Arc<Pending>> = built.into_iter().filter(|(standin, _)| !super::pass_chain::member(*standin)).map(|(_, p)| p).collect();
                 // (a retail game holds about 51 000 stand-ins and a few hundred built pipelines)
@@ -645,7 +647,7 @@ fn start_idle_release() {
                 let (mut n, _) = LOOK.wait_timeout_while(n, std::time::Duration::from_secs(5), |n| *n < (idle_keep() / 4).max(1)).unwrap();
                 *n = 0;
             }
-            let all: Vec<(usize, Arc<Pending>)> = PENDING.lock().unwrap().as_ref().map_or_else(Vec::new, |m| m.iter().map(|(&standin, p)| (standin, p.clone())).collect());
+            let all: Vec<(usize, Arc<Pending>)> = PENDING.read().unwrap().as_ref().map_or_else(Vec::new, |m| m.iter().map(|(&standin, p)| (standin, p.clone())).collect());
             let mut unbound = Vec::new();
             for (at, (standin, p)) in all.iter().enumerate() {
                 if p.bound.load(Ordering::SeqCst) {
@@ -838,7 +840,9 @@ fn note_frame_wait(key: u64, compute: bool, waited: std::time::Duration, frame_t
 }
 
 pub fn enabled() -> bool {
-    std::env::var("XCL_ASYNC_PSO").map_or(true, |v| v != "0")
+    // read once: it was read on every pipeline creation
+    static ON: OnceLock<bool> = OnceLock::new();
+    *ON.get_or_init(|| std::env::var("XCL_ASYNC_PSO").map_or(true, |v| v != "0"))
 }
 
 /// Builds the real pipeline: its raw pointer, 0 = failed. Called again for the pipeline once
@@ -1342,7 +1346,7 @@ fn skip_until_built() -> bool {
 /// be built) and not built yet, and how long the oldest of the latter has waited.
 fn walk_pending() -> Walk {
     let mut w = Walk { building: 0, wanted: 0, oldest: None };
-    if let Some(m) = PENDING.lock().unwrap().as_ref() {
+    if let Some(m) = PENDING.read().unwrap().as_ref() {
         for p in m.values().filter(|p| p.sent.load(Ordering::Acquire) && !*p.done.lock().unwrap()) {
             w.building += 1;
             if p.real.load(Ordering::Acquire) == 0 {
@@ -1887,8 +1891,9 @@ pub(super) fn startup_precompile() -> bool {
     })
 }
 
-/// Console mesh pipelines are lazy too (`XCL_LAZY_MESH_PSO=1`; off unless set): the title gets a
-/// stand-in, and the pipeline is built when first bound or by the background workers. Without
+/// Console mesh pipelines are lazy too (on with lazy pipelines; `XCL_LAZY_MESH_PSO=0` turns it
+/// off): the title gets a stand-in, and the pipeline is built when first bound or by the
+/// background workers. Without
 /// it a mesh pipeline is built in the title's call and kept until the title releases it: a
 /// retail game made 24 600 while it loaded, before it drew with any (two driver pipelines each
 /// when made in two passes, ~150 KB of an NVIDIA driver's memory a pair, which that driver
@@ -1899,7 +1904,7 @@ pub fn lazy_mesh() -> bool {
         return on;
     }
     static L: OnceLock<bool> = OnceLock::new();
-    *L.get_or_init(|| lazy() && std::env::var("XCL_LAZY_MESH_PSO").map_or_else(|_| startup_precompile(), |v| v == "1"))
+    *L.get_or_init(|| lazy() && std::env::var("XCL_LAZY_MESH_PSO").map_or(true, |v| v.trim() != "0"))
 }
 
 /// (tests) `pso` is a stand-in the title holds, built or not.
@@ -1980,7 +1985,7 @@ fn submit_as(standin: usize, compute: bool, stage: super::pso_fail::Stage, job: 
         in_bound: Default::default(),
         submit_gave_up: Default::default(),
     });
-    PENDING.lock().unwrap().get_or_insert_with(HashMap::new).insert(standin, p.clone());
+    PENDING.write().unwrap().get_or_insert_with(HashMap::new).insert(standin, p.clone());
     static ONCE: std::sync::Once = std::sync::Once::new();
     ONCE.call_once(|| {
         crate::xlog_info!("D3D12.X: pipelines whose shaders are not compiled yet get a stand-in and are built in the background");
@@ -2513,6 +2518,17 @@ fn thread_cpu(tid: u32) -> u64 {
 const PACE_STEP: std::time::Duration = std::time::Duration::from_millis(500);
 const PACE_REST: std::time::Duration = std::time::Duration::from_millis(100);
 
+/// Wakes a worker resting over the pace (`PACE_REST`) as soon as a slot frees or the pace rises:
+/// with a plain sleep each finished build left its slot empty ~50 ms on average, which over
+/// thousands of small pipelines was most of a preload's time. The rest stays the fallback.
+static PACE_SLOT: (Mutex<()>, Condvar) = (Mutex::new(()), Condvar::new());
+
+fn pace_slot_freed() {
+    // (through the lock: a worker between its check and its wait cannot miss this)
+    drop(PACE_SLOT.0.lock().unwrap_or_else(|e| e.into_inner()));
+    PACE_SLOT.1.notify_one();
+}
+
 /// preload workers that may build at once now (`pace`; all of them until it has started), the
 /// ones building, and the CPU the rest of the process used in the last step (thousandths of a
 /// thread)
@@ -2619,7 +2635,10 @@ fn pace(pool: usize, workers: mpsc::Receiver<Arc<BoostToken>>) {
                 w.rest(rest);
             }
         }
-        PACE_WORKERS.store(at_once, Ordering::Release);
+        if PACE_WORKERS.swap(at_once, Ordering::AcqRel) < at_once {
+            drop(PACE_SLOT.0.lock().unwrap_or_else(|e| e.into_inner()));
+            PACE_SLOT.1.notify_all();
+        }
         PACE_OTHERS.store(others, Ordering::Relaxed);
         super::real::sample_background_headroom();
         (at, before, ran) = (now, after, read);
@@ -2730,7 +2749,10 @@ fn preload() -> Option<&'static Preload> {
                     let (p, lane) = loop {
                         // (not on `cv`: a pipeline queued must wake a worker that may take it)
                         if BUILDING_AHEAD.load(Ordering::Acquire) >= PACE_WORKERS.load(Ordering::Acquire) {
-                            std::thread::sleep(PACE_REST);
+                            let g = PACE_SLOT.0.lock().unwrap_or_else(|e| e.into_inner());
+                            if BUILDING_AHEAD.load(Ordering::Acquire) >= PACE_WORKERS.load(Ordering::Acquire) {
+                                drop(PACE_SLOT.1.wait_timeout(g, PACE_REST));
+                            }
                             continue;
                         }
                         #[cfg(not(test))]
@@ -2773,6 +2795,7 @@ fn preload() -> Option<&'static Preload> {
                                 let mut list = self.0.list.lock().unwrap_or_else(|e| e.into_inner());
                                 list.done(self.1);
                                 BUILDING_AHEAD.fetch_sub(1, Ordering::AcqRel);
+                                pace_slot_freed();
                                 // (under the backlog's lock, as every take is: a worker that
                                 // takes a pipeline counts it before it lets the lock go)
                                 list.waiting() == (0, 0) && BUILDING_AHEAD.load(Ordering::Acquire) == 0
@@ -3789,7 +3812,7 @@ mod ahead_tests {
 }
 
 fn entry(pso: usize) -> Option<Arc<Pending>> {
-    PENDING.lock().unwrap().as_ref()?.get(&pso).cloned()
+    PENDING.read().unwrap().as_ref()?.get(&pso).cloned()
 }
 
 /// `pso`'s PC pipeline once it is built, without asking for one (None: a stand-in still being
@@ -4336,7 +4359,7 @@ fn resolve_bind(pso: usize, passive: bool) -> usize {
 /// the worker's result is then released when it arrives).
 pub fn released(pso: usize) -> usize {
     super::pso_derived::gone(pso);
-    let Some(p) = PENDING.lock().unwrap().as_mut().and_then(|m| m.remove(&pso)) else { return 0 };
+    let Some(p) = PENDING.write().unwrap().as_mut().and_then(|m| m.remove(&pso)) else { return 0 };
     let done = p.done.lock().unwrap();
     // a build still running (or an optimized one to come) releases what it makes
     p.orphan.store(true, Ordering::Release);
@@ -4410,14 +4433,14 @@ pub fn is_pending(pso: usize) -> bool {
 
 /// (live real pipelines, released as nobody bound them, built again at a bind) so far
 pub fn live() -> (usize, usize, usize) {
-    let live = PENDING.lock().unwrap().as_ref().map_or(0, |m| m.values().filter(|p| p.real.load(Ordering::Acquire) != 0).count());
+    let live = PENDING.read().unwrap().as_ref().map_or(0, |m| m.values().filter(|p| p.real.load(Ordering::Acquire) != 0).count());
     (live, IDLE_RELEASED.load(Ordering::Relaxed), REBUILT.load(Ordering::Relaxed))
 }
 
 /// (stand-ins alive, those whose build is kept with the description and shaders it owns, those
 /// built and bound), for `memdiag`.
 pub fn diag_builds() -> (usize, usize, usize) {
-    let all: Vec<Arc<Pending>> = PENDING.lock().unwrap().as_ref().map_or_else(Vec::new, |m| m.values().cloned().collect());
+    let all: Vec<Arc<Pending>> = PENDING.read().unwrap().as_ref().map_or_else(Vec::new, |m| m.values().cloned().collect());
     let kept = all.iter().filter(|p| job_of(p).is_some()).count();
     // (this run's builds against the stand-ins the title created: 53.5k created and 3.1k built is
     // what build-on-draw saves. The bind flag cannot answer it: a bind of an already built pipeline
@@ -4428,7 +4451,7 @@ pub fn diag_builds() -> (usize, usize, usize) {
 /// (built in the background, failed, still building): lazy pipelines count as building once
 /// they were wanted (`resolve`), not while they wait for their first use.
 pub fn counts() -> (usize, usize, usize) {
-    let pending = PENDING.lock().unwrap().as_ref().map_or(0, |m| m.values().filter(|p| p.sent.load(Ordering::Acquire) && !*p.done.lock().unwrap()).count());
+    let pending = PENDING.read().unwrap().as_ref().map_or(0, |m| m.values().filter(|p| p.sent.load(Ordering::Acquire) && !*p.done.lock().unwrap()).count());
     (BUILT.load(Ordering::Relaxed), FAILED.load(Ordering::Relaxed), pending)
 }
 
@@ -4468,7 +4491,7 @@ mod tests {
         assert_eq!((built, failed, building, wanted), (300, 2, 7, 5));
         assert!(oldest.is_some_and(|d| d >= Duration::from_secs(42) && d < Duration::from_secs(50)));
         assert_eq!(shown(None, 300, 2), ((300, 2, 0), (0, None)), "before the first walk");
-        let pending = PENDING.lock().unwrap();
+        let pending = PENDING.write().unwrap();
         let _ = status_counts();
         drop(pending);
     }
@@ -4979,7 +5002,7 @@ pub(super) fn free_idle_psos(wait: super::free_policy::Wait) -> (usize, usize) {
     let now = since_start();
     let limit_ms = wait.idle.as_millis() as u64;
     let frame = super::free_policy::frame();
-    let all: Vec<(usize, Arc<Pending>)> = PENDING.lock().unwrap_or_else(|e| e.into_inner()).as_ref().map_or_else(Vec::new, |m| m.iter().map(|(&standin, p)| (standin, p.clone())).collect());
+    let all: Vec<(usize, Arc<Pending>)> = PENDING.read().unwrap_or_else(|e| e.into_inner()).as_ref().map_or_else(Vec::new, |m| m.iter().map(|(&standin, p)| (standin, p.clone())).collect());
     let mut candidates = Vec::new();
     for (at, (standin, p)) in all.iter().enumerate() {
         if p.real.load(Ordering::Acquire) == 0 || p.orphan.load(Ordering::Acquire) || p.builder.load(Ordering::Acquire) || p.real_fast.load(Ordering::Acquire) {

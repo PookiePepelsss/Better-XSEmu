@@ -50,7 +50,7 @@ StepRow makeStep(const QString& name)
     r.row = new QWidget;
     auto* h = new QHBoxLayout(r.row);
     h->setContentsMargins(0, 0, 0, 0);
-    h->setSpacing(10);
+    h->setSpacing(12);
     r.done = new IconView(QStringLiteral("check"), Theme::Role::Success, 14);
     r.spin = new Spinner(14);
     r.wait = new IconView(QStringLiteral("pending"), Theme::Role::Text3, 14);
@@ -96,7 +96,7 @@ public:
         // what it is and what it can do, with its actions on the right
         auto* top = new QWidget;
         auto* th = new QHBoxLayout(top);
-        th->setContentsMargins(20, 18, 20, 18);
+        th->setContentsMargins(20, 20, 20, 20);
         th->setSpacing(24);
         auto* about = new QVBoxLayout;
         about->setSpacing(12);
@@ -119,7 +119,7 @@ public:
         th->addLayout(about, 1);
         auto* right = new QVBoxLayout;
         right->setSpacing(8);
-        m_versions = new Button(QStringLiteral("Versions..."), Button::Variant::Link, Button::Size::Tiny, QStringLiteral("refresh"));
+        m_versions = new Button(QStringLiteral("Versions…"), Button::Variant::Link, Button::Size::Tiny, QStringLiteral("refresh"));
         m_versions->setObjectName(QStringLiteral("versions-") + spec.id);
         m_versions->setToolTip(QStringLiteral("Install another release of %1, or an earlier one").arg(spec.name));
         right->addWidget(m_versions, 0, Qt::AlignRight);
@@ -174,9 +174,9 @@ public:
         body()->addWidget(Panel::rule());
         auto* facts = new QWidget;
         auto* fg = new QGridLayout(facts);
-        fg->setContentsMargins(20, 14, 20, 14);
+        fg->setContentsMargins(20, 16, 20, 16);
         fg->setHorizontalSpacing(16);
-        fg->setVerticalSpacing(10);
+        fg->setVerticalSpacing(12);
         fg->setColumnStretch(1, 1);
         const auto fact = [fg](const QString& name, QWidget* value) {
             const int r = fg->rowCount();
@@ -200,7 +200,7 @@ public:
             wh->setSpacing(12);
             m_path = new ElidedLabel(QDir::toNativeSeparators(spec.dataDir()), Label::Style::Mono, Theme::Role::Text2);
             wh->addWidget(m_path, 1);
-            m_location = new Button(QStringLiteral("Change..."), Button::Variant::Link, Button::Size::Tiny, QStringLiteral("folder"));
+            m_location = new Button(QStringLiteral("Change…"), Button::Variant::Link, Button::Size::Tiny, QStringLiteral("folder"));
             m_location->setObjectName(QStringLiteral("location-") + spec.id);
             wh->addWidget(m_location);
             m_executable = new Button(QStringLiteral("Open program folder"), Button::Variant::Link, Button::Size::Tiny, QStringLiteral("external"));
@@ -221,7 +221,7 @@ public:
             auto* holder = new QWidget;
             auto* hv = new QVBoxLayout(holder);
             hv->setContentsMargins(16, 0, 16, 16);
-            hv->addWidget(new InfoNote(spec.note, Theme::Tone::Warning, QStringLiteral("warning")));
+            hv->addWidget(new InfoNote(spec.note)); // (what the runner is: information, not a warning)
             body()->addWidget(holder);
         }
 
@@ -231,10 +231,10 @@ public:
             body()->addWidget(Panel::rule());
             auto* row = new QWidget;
             auto* rh = new QHBoxLayout(row);
-            rh->setContentsMargins(20, 14, 20, 14);
+            rh->setContentsMargins(20, 16, 20, 16);
             rh->setSpacing(24);
             auto* text = new QVBoxLayout;
-            text->setSpacing(3);
+            text->setSpacing(4);
             text->addWidget(new Label(option.label, Label::Style::BodyMedium, Theme::Role::Text));
             auto* what = new Label(option.description, Label::Style::Small, Theme::Role::Text3);
             what->setWordWrap(true);
@@ -255,7 +255,7 @@ public:
         m_steps = new QWidget;
         auto* sv = new QVBoxLayout(m_steps);
         sv->setContentsMargins(20, 16, 20, 16);
-        sv->setSpacing(10);
+        sv->setSpacing(12);
         const bool build = spec.install == RunnerSpec::Install::BuildFromSource;
         for (const QString& n : {build ? QStringLiteral("Download pinned source") : QStringLiteral("Download release"),
                                  build ? QStringLiteral("Build from source") : QStringLiteral("Unpack and check"), QStringLiteral("Install")}) {
@@ -271,7 +271,7 @@ public:
         m_foot = new QWidget;
         auto* fh = new QHBoxLayout(m_foot);
         fh->setContentsMargins(0, 4, 0, 0);
-        fh->setSpacing(6);
+        fh->setSpacing(8);
         fh->addWidget(new IconView(QStringLiteral("info"), Theme::Role::Text3, 12), 0, Qt::AlignTop);
         auto* footText = new Label(QStringLiteral("Runs in the background; you can keep using XSEmu Launcher."), Label::Style::Caption, Theme::Role::Text3);
         footText->setWordWrap(true);
@@ -519,7 +519,7 @@ RunnersPage::RunnersPage(Services& services, QWidget* parent)
     auto* gpu = new Card(Card::Kind::Surface, Metrics::RadiusLg);
     gpu->setObjectName(QStringLiteral("detectedGpu"));
     auto* gl = new QHBoxLayout(gpu);
-    gl->setContentsMargins(12, 7, 14, 7);
+    gl->setContentsMargins(12, 8, 16, 8);
     gl->setSpacing(8);
     gl->addWidget(new IconView(QStringLiteral("chip"), Theme::Role::Text3, 14));
     gl->addWidget(new Label(QStringLiteral("Detected GPU"), Label::Style::Small, Theme::Role::Text2));
@@ -540,10 +540,10 @@ RunnersPage::RunnersPage(Services& services, QWidget* parent)
     m_toolRow = new QWidget;
     m_toolRow->setObjectName(QStringLiteral("toolchainRow"));
     auto* toolsBox = new QVBoxLayout(m_toolRow);
-    toolsBox->setContentsMargins(0, 0, 0, 6);
+    toolsBox->setContentsMargins(0, 0, 0, 8);
     toolsBox->setSpacing(8);
     auto* toolLine = new QHBoxLayout;
-    toolLine->setSpacing(10);
+    toolLine->setSpacing(12);
     m_toolNote = new InfoNote({}, Theme::Tone::Warning, QStringLiteral("warning"));
     m_toolNote->setObjectName(QStringLiteral("toolchainNotice"));
     toolLine->addWidget(m_toolNote, 1);
@@ -560,7 +560,7 @@ RunnersPage::RunnersPage(Services& services, QWidget* parent)
     page.content->addWidget(m_toolRow);
     connect(m_toolCheck, &Button::clicked, this, [this] {
         m_toolCheck->setEnabled(false);
-        m_toolCheck->setText(QStringLiteral("Checking..."));
+        m_toolCheck->setText(QStringLiteral("Checking…"));
         m_s.toolchains.check(toolsNeeded());
     });
     connect(&m_s.toolchains, &Toolchains::changed, this, [this] {
@@ -612,14 +612,14 @@ RunnersPage::RunnersPage(Services& services, QWidget* parent)
             installed = installed || (!runner->shipsWithLauncher() && m_s.runners.hasInstall(runner->id));
         const bool checking = updates.checking();
         check->setEnabled(!checking && installed);
-        check->setText(checking ? QStringLiteral("Checking...") : QStringLiteral("Check for updates"));
+        check->setText(checking ? QStringLiteral("Checking…") : QStringLiteral("Check for updates"));
         const QDateTime at = updates.checkedAt().toLocalTime();
         if (updates.failed()) {
             const QString ago = at.isValid() ? Format::ago(at) : QString();
             checked->setText(ago.isEmpty() ? QStringLiteral("Couldn't check runner updates")
                                            : QStringLiteral("Couldn't check runner updates \u00B7 last check %1").arg(ago));
         } else if (checking) {
-            checked->setText(QStringLiteral("Asking GitHub for the newest runner releases and commits..."));
+            checked->setText(QStringLiteral("Asking GitHub for the newest runner releases and commits…"));
         } else if (at.isValid()) {
             const QString ago = Format::ago(at);
             checked->setText(ago == QLatin1String("Just now") ? QStringLiteral("Runner updates checked just now")
@@ -806,8 +806,8 @@ void RunnersPage::reorder()
     m_list->addWidget(m_installedHead);
     for (RunnerCard* c : std::as_const(here))
         m_list->addWidget(c);
+    m_list->addWidget(m_availableHead); // (parented first: shown before, it was a window of its own)
     m_availableHead->setVisible(!available.isEmpty());
-    m_list->addWidget(m_availableHead);
     for (RunnerCard* c : std::as_const(available))
         m_list->addWidget(c);
 }
