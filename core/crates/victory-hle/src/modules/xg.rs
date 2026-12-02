@@ -1910,6 +1910,7 @@ mod tests {
         EXCLUSIVE.enter();
         LOCKING.store(false, Ordering::Release);
         XGLeaveExclusiveLock();
-        assert_eq!(EXCLUSIVE.owner.lock().unwrap().0, None);
+        // (another test may hold the shared lock by now: what matters is that this thread does not)
+        assert_ne!(EXCLUSIVE.owner.lock().unwrap().0, Some(std::thread::current().id()));
     }
 }

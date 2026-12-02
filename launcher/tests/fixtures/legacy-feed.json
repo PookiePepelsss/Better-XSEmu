@@ -1,0 +1,3 @@
+{"xsemu": {"protocol": true, "default": true, "name": "XSEmu Core (legacy)"},
+ "fake-release": {"keep": true, "launchArgs": ["run", "{gameExe}", "--console", "{console}", "--execute"]},
+ "fake-source": {"keep": true, "consoleOnly": "anaconda", "environment": {"VICTORY_DATA_DIR": "{runnerDir}/data"}}}

@@ -86,15 +86,17 @@ void TestQuickStart::initTestCase()
     QFile feed(m_dir.filePath(QStringLiteral("feed.json")));
     QVERIFY(feed.open(QIODevice::WriteOnly));
     feed.write(QJsonDocument(QJsonObject{
+        {QStringLiteral("xsemu"), QJsonObject{{QStringLiteral("protocol"), true}, {QStringLiteral("default"), true}, {QStringLiteral("name"), QStringLiteral("XSEmu Core (legacy)")}}},
         {QStringLiteral("victory-nvidia"), pin(QString::fromLatin1(QCryptographicHash::hash(payload, QCryptographicHash::Sha256).toHex()))},
-        {QStringLiteral("percyscarlett"), pin(QString(64, QLatin1Char('0')))},
-        {QStringLiteral("xvalkyrie"), pin({})},
-        {QStringLiteral("kelvaroq"), QJsonObject{{QStringLiteral("tag"), QStringLiteral("v-fixture")},
+        {QStringLiteral("fake-no-precache"), pin(QString(64, QLatin1Char('0')))},
+        {QStringLiteral("fake-port"), pin({})},
+        {QStringLiteral("fake-release"), QJsonObject{{QStringLiteral("tag"), QStringLiteral("v-fixture")},
                                                 {QStringLiteral("asset"), QStringLiteral("fixture.zip")},
                                                 {QStringLiteral("sha256"), QString(64, QLatin1Char('0'))},
                                                 {QStringLiteral("url"), QUrl::fromLocalFile(asset.fileName()).toString()},
                                                 {QStringLiteral("executable"), QStringLiteral("fixture.exe")}}},
-        {QStringLiteral("victory-dexnom"), QJsonObject{{QStringLiteral("keep"), true}}}
+        {QStringLiteral("fake-source"), QJsonObject{{QStringLiteral("commit"), QString(40, QLatin1Char('0'))},
+                                                    {QStringLiteral("repo"), QStringLiteral("file:///nowhere")}}}
     }).toJson());
     feed.close();
     qputenv("XSEMU_RUNNER_FEED", feed.fileName().toUtf8());
@@ -104,9 +106,9 @@ void TestQuickStart::installOnlyAfterConfirmationAndSaveOnlyToChosenGame()
 {
     using State = RunnerManager::State;
     const QString nvidia = QStringLiteral("victory-nvidia");
-    const QString percy = QStringLiteral("percyscarlett");
-    const QString other = QStringLiteral("openscarlett");
-    const QString global = QStringLiteral("kelvaroq");
+    const QString percy = QStringLiteral("fake-no-precache");
+    const QString other = QStringLiteral("fake-port-b");
+    const QString global = QStringLiteral("fake-release");
     Services s;
     s.settings.setArtLookups(false);
     s.settings.setDefaultRunner(global);
@@ -127,7 +129,7 @@ void TestQuickStart::installOnlyAfterConfirmationAndSaveOnlyToChosenGame()
                  qPrintable(text));
     }
     QCOMPARE(page.findChildren<QRadioButton*>().size(), Runners::curated().size());
-    QVERIFY(!runner(page, QStringLiteral("xvalkyrie"))->isEnabled());
+    QVERIFY(!runner(page, QStringLiteral("fake-port"))->isEnabled());
     auto* select = page.findChild<QComboBox*>(QStringLiteral("quickStartGame"));
     QVERIFY(select);
     const QString untouched = select->currentData().toString();
@@ -137,7 +139,7 @@ void TestQuickStart::installOnlyAfterConfirmationAndSaveOnlyToChosenGame()
     s.settings.setGameOverride(untouched, QStringLiteral("runner"), other);
     QCOMPARE(s.runners.status(nvidia).state, State::NotInstalled);
 
-    runner(page, QStringLiteral("victory-dexnom"))->click();
+    runner(page, QStringLiteral("fake-source"))->click();
     QVERIFY(action(page, QStringLiteral("Build runner…")));
     runner(page, percy)->click();
     QVERIFY(click(page, QStringLiteral("Install runner…")));
@@ -168,7 +170,7 @@ void TestQuickStart::installOnlyAfterConfirmationAndSaveOnlyToChosenGame()
 
 void TestQuickStart::aFailureInsideTheStartDoesNotStrandTheRunnerStep()
 {
-    const QString id = QStringLiteral("kelvaroq");
+    const QString id = QStringLiteral("fake-release");
     // a folder where the download's .part file goes makes the first step fail inside install(), before
     // it returns: the wizard must already know the install exists, or it stays "Installing" for good
     const QString part = QDir(Paths::runnerDir(id)).filePath(QStringLiteral("download/fixture.zip.part"));
@@ -195,7 +197,7 @@ void TestQuickStart::aFailureInsideTheStartDoesNotStrandTheRunnerStep()
 void TestQuickStart::canFinishWithoutAGame()
 {
     Services s;
-    s.settings.setDefaultRunner(QStringLiteral("kelvaroq"));
+    s.settings.setDefaultRunner(QStringLiteral("fake-release"));
     s.settings.setGameFolders({});
     s.settings.setFirstLaunchDone(false);
     s.library.rescanNow();
@@ -206,7 +208,7 @@ void TestQuickStart::canFinishWithoutAGame()
     QVERIFY(!runner(page, QStringLiteral("xsemu"))->isEnabled());
     QVERIFY(click(page, QStringLiteral("Open library")));
     QVERIFY(s.settings.firstLaunchDone());
-    QCOMPARE(s.settings.defaultRunner(), QStringLiteral("kelvaroq"));
+    QCOMPARE(s.settings.defaultRunner(), QStringLiteral("fake-release"));
 }
 
 void TestQuickStart::keepsSetupRowsWhenCustomRunnerIsAddedAfterSetup()

@@ -41,8 +41,8 @@ private slots:
             if (target.runner == QLatin1String("xsemu")) {
                 QCOMPARE(target.format, SaveStore::Format::Core);
                 QVERIFY(target.root.startsWith(temp.filePath(QStringLiteral("core/"))));
-            } else if (target.runner == QLatin1String("xvalkyrie") || target.runner == QLatin1String("openscarlett")) {
-                QVERIFY(!target.format);
+            } else if (target.runner == QLatin1String("fake-release") || target.runner == QLatin1String(Runners::KytyPS5)) {
+                QVERIFY(!target.format); // declares no VICTORY_DATA_DIR
             } else {
                 QCOMPARE(target.format, SaveStore::Format::Victory);
                 QVERIFY(target.root.startsWith(QDir(Paths::runnerDir(target.runner)).filePath(QStringLiteral("data/7952987A/saves/"))));
@@ -51,8 +51,8 @@ private slots:
                 ++usable;
         }
         // the legacy Core keeps the XCL layout; the bundled XSEmu Core is a VIctory-lineage profile
-        QCOMPARE(usable, 13);
-        QCOMPARE(targets.size(), 15);
+        QCOMPARE(usable, 4); // the legacy stand-in, XSEmu Nova, VIctory-NVIDIA and fake-source
+        QCOMPARE(targets.size(), Runners::curated().size());
         QVERIFY(!QDir(temp.filePath(QStringLiteral("runners"))).exists());
     }
 
@@ -115,7 +115,7 @@ private slots:
         const auto targets = SaveTransfer::targets(settings, curated);
         qunsetenv("VICTORY_DATA_DIR");
         for (const auto& target : targets) {
-            if (target.runner == QLatin1String("xvalkyrie") || target.runner == QLatin1String("openscarlett")) {
+            if (target.runner == QLatin1String("fake-release") || target.runner == QLatin1String(Runners::KytyPS5)) {
                 QVERIFY2(!target.format, qPrintable(target.runner));
                 QVERIFY2(target.root.isEmpty(), qPrintable(target.root));
             }

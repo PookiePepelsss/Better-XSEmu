@@ -1344,6 +1344,8 @@ pub unsafe fn apply(
     use windows_sys::Win32::System::Memory::{PAGE_EXECUTE_READWRITE, VirtualProtect};
     use windows_sys::Win32::System::Threading::GetCurrentProcess;
     let mut differ = Vec::new();
+    // each site's window, taken once: the stubs below are made from these bytes
+    let mut tables: Vec<Vec<u8>> = Vec::with_capacity(sites.len());
     for site in sites {
         let len = usize::from(site.len);
         if site.window.checked_add(len).is_none_or(|end| end > size)
@@ -1357,7 +1359,9 @@ pub unsafe fn apply(
         }
         // SAFETY: inside the mapped image (checked above).
         let there = unsafe { std::slice::from_raw_parts((base + site.window) as *const u8, len) };
-        if site.window(there).is_none() {
+        if let Some(table) = site.window(there) {
+            tables.push(table);
+        } else {
             differ.push(format!(
                 "{} (title+{:#x}: {} bytes whose BLAKE3-64 is {:016x}, not the recorded {:016x})",
                 site.name,
@@ -1399,20 +1403,13 @@ pub unsafe fn apply(
     let slow = slow(slow_at, resolve).ok_or("the call's code could not be made")?;
     let mut used = (64 + slow.len()).next_multiple_of(16);
     let mut made: Vec<(Hooked, Vec<u8>, [u8; 5])> = Vec::new();
-    for site in sites {
+    // (every site's window matched above, or this returned: one table each, in order)
+    for (site, table) in sites.iter().zip(tables) {
         let at = base + site.window + site.span;
         let to = place + used;
         // SAFETY: inside the mapped image (checked above).
         let there = unsafe {
             std::slice::from_raw_parts((base + site.window) as *const u8, usize::from(site.len))
-        };
-        // The window again: a stub is made of the title's own bytes, which the table no
-        // longer carries, and they are only taken when they are what its tag stands for.
-        let Some(table) = site.window(there) else {
-            return Err(format!(
-                "{} (title+{:#x}): the image's bytes there are not the recorded ones",
-                site.name, site.window
-            ));
         };
         let (Some(body), Some(jump)) = (
             stub_with(site, &table, there, at, to, cells, slow_at, mirror, 0),

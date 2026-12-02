@@ -57,7 +57,11 @@ pub fn load(prepared: &PreparedImage, dir: &Path) -> Result<LoadedImage> {
     victory_core::ensure_outside_repo(dir)?;
     std::fs::create_dir_all(dir).with_context(|| format!("creating {}", dir.display()))?;
     let path = dir.join(prepared.file_name());
-    write_if_changed(&path, &prepared.bytes)?;
+    // The name pins the bytes (`PreparedImage::file_name`): one there at their size is this copy,
+    // used without reading its hundreds of MB back to compare. Another size is written again.
+    if !std::fs::metadata(&path).is_ok_and(|m| m.len() == prepared.bytes.len() as u64) {
+        write_if_changed(&path, &prepared.bytes)?;
+    }
 
     let wide: Vec<u16> = path.as_os_str().encode_wide().chain(Some(0)).collect();
     // SAFETY: `wide` is a NUL-terminated path. The image has no entry point

@@ -13,6 +13,7 @@ class TestLibrary : public QObject {
     Q_OBJECT
 private slots:
     void scansFixtures();
+    void findsPs5Games();
     void depthLimitAndDedupe();
     void manifestDecoding();
     void attrsMirrorTheEmulator();
@@ -120,6 +121,31 @@ void TestLibrary::watcherPicksUpNewGames()
     QTRY_COMPARE_WITH_TIMEOUT(lib.games().size(), 1, 8000);
     QCOMPARE(lib.games().first().title(), QStringLiteral("Test.New"));
     QCOMPARE(lib.game(QStringLiteral("Test.New")).identityName, QStringLiteral("Test.New"));
+}
+
+// A PS5 dump: eboot.bin beside sce_sys/param.json, named from its default language
+void TestLibrary::findsPs5Games()
+{
+    QTemporaryDir dir;
+    const QString game = dir.filePath(QStringLiteral("PPSA01234-app"));
+    QVERIFY(QDir().mkpath(game + QStringLiteral("/sce_sys")));
+    QFile eboot(game + QStringLiteral("/eboot.bin"));
+    QVERIFY(eboot.open(QIODevice::WriteOnly));
+    eboot.close();
+    QFile param(game + QStringLiteral("/sce_sys/param.json"));
+    QVERIFY(param.open(QIODevice::WriteOnly));
+    param.write(R"({"titleId": "PPSA01234", "contentVersion": "01.000.000",
+                   "localizedParameters": {"defaultLanguage": "en-GB", "en-GB": {"titleName": "Test Title"}}})");
+    param.close();
+    const GameList games = Library::scan({dir.path()});
+    QCOMPARE(games.size(), 1);
+    QVERIFY(games.first().ps5);
+    QCOMPARE(games.first().title(), QStringLiteral("Test Title"));
+    QCOMPARE(games.first().identityName, QStringLiteral("PPSA01234"));
+    QCOMPARE(games.first().exe, QStringLiteral("eboot.bin"));
+    QVERIFY(games.first().exeExists);
+    QFile::remove(game + QStringLiteral("/eboot.bin")); // without its eboot.bin the folder is not a game
+    QVERIFY(Library::scan({dir.path()}).isEmpty());
 }
 
 QTEST_GUILESS_MAIN(TestLibrary)

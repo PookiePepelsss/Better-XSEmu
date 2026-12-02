@@ -105,7 +105,7 @@ std::optional<RunnerSpec> victory(const QString& repo, const QJsonObject& source
     const QString contract = source.value(QStringLiteral("precache")).toString();
     if (contract == QLatin1String("warm")) {
         spec.precache = {{{QStringLiteral("warm"), QStringLiteral("--jobs"), QStringLiteral("{jobs}"), QStringLiteral("{gameDir}")},
-                          QStringLiteral("victory-dexnom"), false, RunnerSpec::PrecacheCancel::Kill, QStringLiteral("Translating shaders")}};
+                          QStringLiteral("victory-warm-jobs"), false, RunnerSpec::PrecacheCancel::Kill, QStringLiteral("Translating shaders")}};
         spec.precacheMethod = QStringLiteral("victory.exe warm");
         spec.precacheNote = QStringLiteral("Translates the game's shaders and builds its compute pipelines.");
     } else if (contract == QLatin1String("translate")) {

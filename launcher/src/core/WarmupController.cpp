@@ -83,7 +83,7 @@ const RunnerSpec& WarmupController::runnerFor(const Game& game) const
 {
     const QString id = game.isValid() ? m_settings.runnerFor(game.titleId()) : QString();
     const RunnerSpec* spec = m_runners ? m_runners->spec(id) : Runners::find(id);
-    return spec ? *spec : Runners::defaultSpec();
+    return game.isValid() ? Runners::forGame(spec, game) : spec ? *spec : Runners::defaultSpec();
 }
 
 QString WarmupController::checkStart(const Game& forGame) const

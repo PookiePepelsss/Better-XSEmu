@@ -6,6 +6,8 @@
 #include <QDirIterator>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QPointer>
 #include <QSet>
 #include <QThreadPool>
@@ -36,9 +38,40 @@ QString cleanName(const QString& v)
     return t;
 }
 
+// A PS5 game folder: eboot.bin beside sce_sys/param.json
+QString ps5ParamIn(const QString& dir)
+{
+    const QDir d(dir);
+    const QString param = d.filePath(QStringLiteral("sce_sys/param.json"));
+    return QFileInfo(d.filePath(QStringLiteral("eboot.bin"))).isFile() && QFileInfo(param).isFile() ? param : QString();
+}
+
+Game readPs5(const QString& canonical, const QString& paramPath)
+{
+    QFile f(paramPath);
+    if (!f.open(QIODevice::ReadOnly))
+        return {};
+    const QJsonObject o = QJsonDocument::fromJson(f.readAll()).object();
+    Game g;
+    g.ps5 = true;
+    g.folder = canonical;
+    g.configPath = paramPath;
+    g.identityName = o.value(QLatin1String("titleId")).toString().trimmed();
+    g.version = o.value(QLatin1String("contentVersion")).toString().trimmed();
+    const QJsonObject names = o.value(QLatin1String("localizedParameters")).toObject();
+    const QString lang = names.value(QLatin1String("defaultLanguage")).toString(QStringLiteral("en-US"));
+    g.displayName = names.value(lang).toObject().value(QLatin1String("titleName")).toString().trimmed();
+    if (g.displayName.isEmpty())
+        g.displayName = names.value(QLatin1String("en-US")).toObject().value(QLatin1String("titleName")).toString().trimmed();
+    g.executables = {QStringLiteral("eboot.bin")};
+    g.exe = g.executables.first();
+    g.exeExists = true;
+    return g;
+}
+
 void walk(const QString& dir, int depth, QSet<QString>& seen, GameList& out, bool measureSize)
 {
-    if (!GameManifest::findIn(dir).isEmpty()) {
+    if (!GameManifest::findIn(dir).isEmpty() || !ps5ParamIn(dir).isEmpty()) {
         Game g = Library::readGame(dir);
         if (g.isValid() && !seen.contains(g.folder)) {
             seen.insert(g.folder);
@@ -154,8 +187,12 @@ Game Library::readGame(const QString& folder)
 {
     const QString canonical = QFileInfo(folder).canonicalFilePath();
     const QString configPath = GameManifest::findIn(canonical);
-    if (canonical.isEmpty() || configPath.isEmpty())
+    if (canonical.isEmpty())
         return {};
+    if (configPath.isEmpty()) {
+        const QString param = ps5ParamIn(canonical);
+        return param.isEmpty() ? Game{} : readPs5(canonical, param);
+    }
     QFile f(configPath);
     if (!f.open(QIODevice::ReadOnly))
         return {};

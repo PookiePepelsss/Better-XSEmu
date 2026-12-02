@@ -606,15 +606,16 @@ fn argument_copies(first: &std::sync::Arc<crate::shadow::Shadow>) -> Vec<(u64, I
 /// The root arguments a host list has under one root signature, by parameter: a draw sets
 /// only those that differ (the same values again are a call each, draw after draw). Exact
 /// values, no hashes; emptied whenever a root signature is set on the list (which unsets them
-/// all), and a parameter set elsewhere is forgotten. `VICTORY_ROOT_ARG_SKIP=0`: every argument
-/// is set every draw, as before.
+/// all), and a parameter set elsewhere is forgotten. Off unless `VICTORY_ROOT_ARG_SKIP=1`: every
+/// argument is set every draw, as before.
 #[derive(Default)]
 struct RootArgs(Vec<Vec<u32>>);
 
 impl RootArgs {
     /// Whether `param` has `words` already; if not, notes that it is about to.
     fn same(&mut self, param: u32, words: &[u32]) -> bool {
-        if !crate::toggled!("VICTORY_ROOT_ARG_SKIP") {
+        // opt-in: a path that sets root state without emptying this would draw with stale values
+        if !crate::asked_for!("VICTORY_ROOT_ARG_SKIP") {
             return false;
         }
         // (a frame being recorded for replay gets every call, as before)
@@ -8169,6 +8170,8 @@ mod scissor_clamp_tests {
 
     #[test]
     fn root_args_skip_only_what_the_list_has() {
+        // SAFETY: set before the switch is first read; no other test reads it.
+        unsafe { std::env::set_var("VICTORY_ROOT_ARG_SKIP", "1") };
         let mut args = RootArgs::default();
         assert!(!args.same(3, &[1, 2]), "nothing noted: set");
         assert!(args.same(3, &[1, 2]), "the same again: skipped");

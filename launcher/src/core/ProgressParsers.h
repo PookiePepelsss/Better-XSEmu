@@ -21,11 +21,8 @@ struct Update {
 
 // "git": git clone/fetch --progress ("Receiving objects:  45% (450/1000)").
 // "cargo": cargo build ("   Compiling serde v1.0.200", "    Building [=====>  ] 120/300: x").
-// "kelvaroq": "precompile-check N" (phase "check", total N) and "precompile done total failed".
-// "victory-shaders", "victory-warm": VIctory 7900 XTX's two pre-cache steps.
-// "coolfox-shaders": cool_fox's "shaders", as "victory-shaders" with its failure causes and an
-// estimate of 25,985 (the title's shader count avatarmanz's README cites).
-// "victory-dexnom": VIctory (DexNom)'s warm. Lines without a total give done with total -1.
+// "victory-shaders", "victory-warm": a VIctory fork's "shaders" and "warm --used".
+// "victory-warm-jobs": a VIctory fork's "warm --jobs". Lines without a total give done with total -1.
 // Any other id reads "123/456" or "45%" anywhere in the line.
 std::optional<Update> parse(const QString& parser, const QString& line);
 

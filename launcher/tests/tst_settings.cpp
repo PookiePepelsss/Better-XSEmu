@@ -329,7 +329,7 @@ void TestSettings::titleConfigAtLaunch()
     // launcher-only choices stay out of xcl.toml
     s.setGameOverride(id, QStringLiteral("device_type"), QStringLiteral("anaconda"));
     s.setGameOverride(id, QStringLiteral("log_level"), QStringLiteral("trace"));
-    s.setGameOverride(id, QStringLiteral("runner"), QStringLiteral("kelvaroq"));
+    s.setGameOverride(id, QStringLiteral("runner"), QStringLiteral("fake-release"));
     QVERIFY(LaunchConfig::prepareTitle(s, id));
     const QVariantMap chosen = cfg.values();
     QCOMPARE(chosen.value(QStringLiteral("device_type")).toString(), QStringLiteral("anaconda"));
@@ -348,8 +348,8 @@ void TestSettings::titleConfigAtLaunch()
     QVERIFY(!QFileInfo::exists(Paths::xclToml(other)));
     s.setGameOverride(other, QStringLiteral("device_type"), QStringLiteral("anaconda"));
     QCOMPARE(LaunchConfig::deviceType(s, other), QStringLiteral("anaconda"));
-    const RunnerSpec& kelvaroq = *Runners::find(QStringLiteral("kelvaroq"));
-    const QStringList args = RunnerSpec::expand(kelvaroq.launchArgs, kelvaroq.tokens(dir.path(), dir.filePath(QStringLiteral("game.exe")), other, LaunchConfig::deviceType(s, other), 0));
+    const RunnerSpec& fake_release = *Runners::find(QStringLiteral("fake-release"));
+    const QStringList args = RunnerSpec::expand(fake_release.launchArgs, fake_release.tokens(dir.path(), dir.filePath(QStringLiteral("game.exe")), other, LaunchConfig::deviceType(s, other), 0));
     QVERIFY2(args.contains(QStringLiteral("series-x")), qPrintable(args.join(QLatin1Char(' '))));
     QVERIFY(!QFileInfo::exists(Paths::xclToml(other)));
     TitleConfig(Paths::xclToml(other)).set(QStringLiteral("device_type"), QStringLiteral("anaconda"));
@@ -370,7 +370,7 @@ void TestSettings::consolePinForDexNom()
     QCOMPARE(LaunchConfig::deviceType(s, id), QStringLiteral("lockhart"));
 
     // a saved Series S stays the user's choice, but the game runs (and xcl.toml says) Series X
-    s.setGameOverride(id, QStringLiteral("runner"), QStringLiteral("victory-dexnom"));
+    s.setGameOverride(id, QStringLiteral("runner"), QStringLiteral("fake-source"));
     s.setGameOverride(id, QStringLiteral("device_type"), QStringLiteral("lockhart"));
     QCOMPARE(LaunchConfig::pinnedDeviceType(s, id), QStringLiteral("anaconda"));
     QCOMPARE(LaunchConfig::chosenDeviceType(s, id), QStringLiteral("lockhart"));
@@ -382,13 +382,13 @@ void TestSettings::consolePinForDexNom()
     QCOMPARE(TitleConfig(Paths::xclToml(id)).value(QStringLiteral("device_type")).toString(), QStringLiteral("anaconda"));
 
     // another runner keeps the saved Series S, and the launcher default is untouched
-    s.setGameOverride(id, QStringLiteral("runner"), QStringLiteral("kelvaroq"));
+    s.setGameOverride(id, QStringLiteral("runner"), QStringLiteral("fake-release"));
     QCOMPARE(LaunchConfig::pinnedDeviceType(s, id), QString());
     QCOMPARE(LaunchConfig::deviceType(s, id), QStringLiteral("lockhart"));
     QCOMPARE(s.defaultDeviceType(), QStringLiteral("lockhart"));
 
     // the same pin applies when DexNom is the launcher default
-    s.setDefaultRunner(QStringLiteral("victory-dexnom"));
+    s.setDefaultRunner(QStringLiteral("fake-source"));
     s.clearGameOverride(id, QStringLiteral("runner"));
     QCOMPARE(LaunchConfig::deviceType(s, id), QStringLiteral("anaconda"));
 }

@@ -13,7 +13,7 @@
 // is what a fresh install takes. "Update available" is either a pin this launcher moved or a newer
 // release or commit the runner's own repository has (RunnerUpdate); a check never offers a downgrade.
 //
-//   const RunnerSpec* r = Runners::find(QStringLiteral("victory-dexnom"));
+//   const RunnerSpec* r = Runners::find(QStringLiteral("victory-nvidia"));
 //   QStringList args = r->expand(r->launchArgs, {{"gameDir", game.folder()}});
 struct RunnerSpec {
     enum class Vendor { Any, Amd, Nvidia };
@@ -52,6 +52,9 @@ struct RunnerSpec {
     bool windowsOnly = false; // ships for Windows only
 
     Install install = Install::BuiltIn;
+    // which games it runs: Xbox (MicrosoftGame.config) or PS5 (eboot.bin + sce_sys/param.json)
+    enum class Platform { Xbox, Ps5 };
+    Platform platform = Platform::Xbox;
     // ReleaseAsset, and BuildFromSource from a source archive (no commit: a runner with no Git home,
     // whose source is mirrored as one archive per version, built in the archive's root)
     QString releaseTag;      //   the pinned tag or version
@@ -213,23 +216,27 @@ struct RunnerSpec {
     static QString expand(const QString& arg, const QList<QPair<QString, QString>>& values);
 };
 
+struct Game;
+
 namespace Runners {
 
-// The two Cores. The ids stay as they are: "xsemu" is the Core the launcher has always run, now
-// called XSEmu Core (legacy), so a choice saved before the XSEmu Core moved onto core/ still names a
-// Core that runs.
+// The launcher's own Core (XSEmu Nova). A saved choice naming a runner no longer in the list, such
+// as the removed legacy Core ("xsemu"), falls back to it.
 inline constexpr const char* XSEmuCore = "xsemu-core";
-inline constexpr const char* XSEmuLegacy = "xsemu";
+// The PS5 runner: games found as PS5 folders always run with it.
+inline constexpr const char* KytyPS5 = "kytyps5";
 // The VIctory-NVIDIA tag the bundled Core is built from; UPSTREAM.md says how to move it.
 inline constexpr const char* kCoreBaseTag = "v2026.11.29.04";
-// The runner a game uses when its own choice says nothing about it: the XSEmu Core when its program
-// is beside the launcher, the legacy Core otherwise (see Runner.cpp).
+// The runner a game uses when its own choice says nothing about it: the XSEmu Core.
 const char* defaultRunnerId();
 
 const QList<RunnerSpec>& curated();
 const RunnerSpec* find(const QString& id);
 // The runner defaultRunnerId() names; the list always holds it.
 const RunnerSpec& defaultSpec();
+// The chosen runner when it runs this game's platform; else that platform's own (KytyPS5 for a PS5
+// game, the default Core for an Xbox one). A PS5 game never starts in an Xbox runner or the reverse.
+const RunnerSpec& forGame(const RunnerSpec* chosen, const ::Game& game);
 
 // PCI vendor ids as DXGI and Linux report them.
 inline constexpr quint32 kVendorNvidia = 0x10DE;

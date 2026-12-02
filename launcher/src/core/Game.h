@@ -17,6 +17,7 @@ struct Game {
     QString exe;           // the first executable that exists in the folder (the emulator's pick), else the first named
     bool exeExists = false;
     qint64 sizeBytes = -1; // -1: not measured
+    bool ps5 = false;      // a PS5 folder: configPath is sce_sys/param.json, exe is eboot.bin
 
     // The name people see: DefaultDisplayName, else the identity, else the folder name.
     QString title() const;

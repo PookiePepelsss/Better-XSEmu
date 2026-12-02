@@ -1043,7 +1043,7 @@ void GameDetailsPage::refreshRunProfile()
     const QString applies = own ? QStringLiteral("Play and Warm-up for %1 use this profile instead of the one in Settings.").arg(m_game.title())
                                 : QStringLiteral("Play and Warm-up use the profile in Settings, Run profile (%1).")
                                       .arg(global == 1 ? QStringLiteral("1 variable") : QStringLiteral("%1 variables").arg(global));
-    m_profileNote->setText(runner.speaksCoreProtocol() ? applies : applies + QStringLiteral(" It applies when the game runs with %1; the other cores keep their own environment.").arg(Runners::find(Runners::XSEmuLegacy)->name));
+    m_profileNote->setText(runner.speaksCoreProtocol() ? applies : applies + QStringLiteral(" %1 keeps its own environment, so it does not read this profile.").arg(runner.name));
 }
 
 void GameDetailsPage::refreshOverrides()
@@ -1207,7 +1207,6 @@ void GameDetailsPage::refreshOverrides()
     m_overrideReset->setVisible(count > 0);
 
     const bool playingThis = m_s.emulator.isActive() && m_s.emulator.game().titleId() == id;
-    const QString legacyName = Runners::find(Runners::XSEmuLegacy)->name;
     QString note;
     if (playingThis)
         note = QStringLiteral("Changes apply the next time %1 starts.").arg(m_game.title());
@@ -1216,10 +1215,10 @@ void GameDetailsPage::refreshOverrides()
                    .arg(QDir::toNativeSeparators(tomlPath), profileWins(m_s.settings, id));
     else if (gameRunner.isBundled())
         // its console and everything below it come from its own command line and its F1 menu
-        note = QStringLiteral("%1 starts this game as %2 and keeps its own settings. The choices above apply when the game runs with %3.")
-                   .arg(gameRunner.name, LaunchConfig::consoleLabel(LaunchConfig::deviceType(m_s.settings, id)), legacyName);
+        note = QStringLiteral("%1 starts this game as %2 and keeps its other settings in its own F1 menu.")
+                   .arg(gameRunner.name, LaunchConfig::consoleLabel(LaunchConfig::deviceType(m_s.settings, id)));
     else
-        note = QStringLiteral("%1 gets the console when the game starts; the other choices above apply when it runs with %2.").arg(gameRunner.name, legacyName);
+        note = QStringLiteral("%1 gets the console when the game starts and keeps its other settings itself.").arg(gameRunner.name);
     m_overridesNote->setText(note);
 }
 

@@ -66,7 +66,7 @@ qint64 EmulatorController::launchNeedMb() const
 const RunnerSpec& EmulatorController::runnerFor(const Game& game) const
 {
     const RunnerSpec* spec = m_runners ? m_runners->spec(m_settings.runnerFor(game.titleId())) : nullptr;
-    return spec ? *spec : Runners::defaultSpec();
+    return Runners::forGame(spec, game);
 }
 
 const RunnerSpec& EmulatorController::runner() const
@@ -112,7 +112,7 @@ EmulatorController::LaunchCheck EmulatorController::checkLaunch(const Game& game
         // a program that comes with the launcher is not installed by anything: it is either beside
         // the launcher or missing from the bundle
         c.problem = LaunchCheck::Problem::EmulatorMissing;
-        c.reason = QStringLiteral("%1 was not found at %2. Update the launcher and its Core, or pick the legacy Core for this game.")
+        c.reason = QStringLiteral("%1 was not found at %2. Update the launcher and its Core.")
                        .arg(spec.name, QDir::toNativeSeparators(m_runners->status(spec.id).executable));
         return c;
     } else if (const QString why = spec.runtimeProblem(); !why.isEmpty()) {
@@ -124,7 +124,7 @@ EmulatorController::LaunchCheck EmulatorController::checkLaunch(const Game& game
     }
     if (!QFileInfo(game.folder).isDir() || GameManifestMissing(game)) {
         c.problem = LaunchCheck::Problem::GameFilesMissing;
-        c.reason = QStringLiteral("The game folder %1 is missing or has no MicrosoftGame.config.").arg(QDir::toNativeSeparators(game.folder));
+        c.reason = QStringLiteral("The game folder %1 is missing or has no MicrosoftGame.config (or, for a PS5 game, sce_sys/param.json).").arg(QDir::toNativeSeparators(game.folder));
         return c;
     }
     if (!game.exeExists) {

@@ -14,8 +14,9 @@ function(xsemu_test name)
     else()
         add_test(NAME ${name} COMMAND ${name} -o -,txt)
     endif()
-    # no test reaches the real art proxy: lookups for fixture games fail fast on a closed port
-    set_tests_properties(${name} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;XSEMU_SGDB_PROXY=http://127.0.0.1:9/api/v2")
+    # no test reaches the real art proxy: lookups for fixture games fail fast on a closed port; the
+    # offscreen platform comes from Qt itself, since a build that deploys the launcher copies only qwindows
+    set_tests_properties(${name} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen;XSEMU_SGDB_PROXY=http://127.0.0.1:9/api/v2;XSEMU_RUNNER_FEED=${CMAKE_CURRENT_SOURCE_DIR}/fixtures/legacy-feed.json;QT_QPA_PLATFORM_PLUGIN_PATH=${QT6_INSTALL_PREFIX}/${QT6_INSTALL_PLUGINS}/platforms")
 endfunction()
 
 xsemu_test(tst_protocol)

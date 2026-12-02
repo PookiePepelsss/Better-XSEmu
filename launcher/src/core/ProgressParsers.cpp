@@ -37,7 +37,7 @@ std::optional<Update> cargo(const QString& line)
     return std::nullopt;
 }
 
-// VIctory 7900 XTX "shaders": "N shaders in the cache, S s" every 1000, then
+// VIctory "shaders": "N shaders in the cache, S s" every 1000, then
 // "N shaders in the cache, B do not translate, S s". There is no total.
 std::optional<Update> victoryShaders(const QString& line)
 {
@@ -52,22 +52,7 @@ std::optional<Update> victoryShaders(const QString& line)
     return std::nullopt;
 }
 
-// cool_fox "shaders" (apps/victory/src/translate.rs:430, 445-452 at f4b48ad): the 7900 XTX lines,
-// then "  N  why  (e.g. HASH)" for each failure cause after the final line.
-std::optional<Update> coolfoxShaders(const QString& line)
-{
-    static const QRegularExpression cause(QStringLiteral("^ *(\\d+)  (.+)  \\(e\\.g\\. ([0-9a-f]{16})\\)$"));
-    if (auto u = victoryShaders(line)) {
-        if (u->total < 0)
-            u->estimate = 25985;
-        return u;
-    }
-    if (const auto m = cause.match(line); m.hasMatch())
-        return Update{-1, -1, {}, QStringLiteral("%1 do not translate: %2").arg(m.captured(1), m.captured(2).trimmed())};
-    return std::nullopt;
-}
-
-// VIctory 7900 XTX and cool_fox "warm --used": a header with how many pipelines are to make, "D of T, S s",
+// VIctory "warm --used": a header with how many pipelines are to make, "D of T, S s",
 // "pipeline N HASH: reason" for each failure, and "M made in S s (R have no host pipeline, C ended
 // their process); ms each: ..." at the end.
 std::optional<Update> victoryWarm(const QString& line)
@@ -88,8 +73,8 @@ std::optional<Update> victoryWarm(const QString& line)
     return std::nullopt;
 }
 
-// VIctory (DexNom) "warm": "  S s  N shaders" every 2000, then a summary line. There is no total.
-std::optional<Update> victoryDexnom(const QString& line)
+// a VIctory fork's "warm --jobs": "  S s  N shaders" every 2000, then a summary line. There is no total.
+std::optional<Update> victoryWarmJobs(const QString& line)
 {
     static const QRegularExpression tick(QStringLiteral("^ *(\\d+) s  (\\d+) shaders$"));
     static const QRegularExpression summary(QStringLiteral("^warm {9}(\\d+) translated, (\\d+) refused; (\\d+) compute pipelines, (\\d+) refused; (\\d+) omitted by ray-tracing mode; (\\d+) s$"));
@@ -101,36 +86,16 @@ std::optional<Update> victoryDexnom(const QString& line)
     return std::nullopt;
 }
 
-// Kelvaroq: "precompile-check N" (pipelines waiting), then "precompile done total failed".
-std::optional<Update> kelvaroq(const QString& line)
-{
-    static const QRegularExpression check(QStringLiteral("^precompile-check (\\d+)$"));
-    static const QRegularExpression step(QStringLiteral("^precompile (\\d+) (\\d+) (\\d+)$"));
-    const QString t = line.trimmed();
-    if (const auto m = check.match(t); m.hasMatch())
-        return Update{0, m.captured(1).toLongLong(), QStringLiteral("check"), {}};
-    if (const auto m = step.match(t); m.hasMatch()) {
-        const qint64 failed = m.captured(3).toLongLong();
-        return Update{m.captured(1).toLongLong(), m.captured(2).toLongLong(), QStringLiteral("Compiling pipelines"),
-                      failed > 0 ? QStringLiteral("%1 failed").arg(failed) : QString(), failed};
-    }
-    return std::nullopt;
-}
-
 }
 
 std::optional<Update> parse(const QString& parser, const QString& line)
 {
-    if (parser == QLatin1String("kelvaroq"))
-        return kelvaroq(line);
     if (parser == QLatin1String("victory-shaders"))
         return victoryShaders(line);
     if (parser == QLatin1String("victory-warm"))
         return victoryWarm(line);
-    if (parser == QLatin1String("victory-dexnom"))
-        return victoryDexnom(line);
-    if (parser == QLatin1String("coolfox-shaders"))
-        return coolfoxShaders(line);
+    if (parser == QLatin1String("victory-warm-jobs"))
+        return victoryWarmJobs(line);
     if (parser == QLatin1String("git")) {
         if (auto u = git(line))
             return u;

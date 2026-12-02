@@ -54,16 +54,7 @@ private slots:
     void initTestCase();
     void curatedList();
     void precacheCapability();
-    void percyScarlett();
-    void mandyAndVictoryLite();
-    void foxhound();
-    void whiplash();
-    void whiplashSettings();
-    void runnerRuntimeOnWindows10();
-    void meshShaderFamilies();
-    void portWatchLaunchContracts();
     void bundledCoreContract();
-    void recommendation();
     void parsers_data();
     void parsers();
     void installsReleaseAsset();
@@ -138,7 +129,7 @@ void TestRunners::initTestCase()
         f.flush();
         QVERIFY(f.setFileTime(QDateTime(QDate(2020, 1, 1), QTime(0, 0), QTimeZone::utc()), QFileDevice::FileModificationTime));
     }
-    m_sourceZip = m_dir.filePath(QStringLiteral("whiplash-amd-source.zip"));
+    m_sourceZip = m_dir.filePath(QStringLiteral("fake-archive-source.zip"));
 #ifdef Q_OS_WIN
     QVERIFY(run(QStringLiteral("tar"), {QStringLiteral("-a"), QStringLiteral("-c"), QStringLiteral("-f"), m_sourceZip, QStringLiteral("README")}, archiveTree));
 #else
@@ -191,25 +182,26 @@ void TestRunners::initTestCase()
     QJsonArray buildSteps;
     buildSteps.append(QJsonArray{QStringLiteral("git"), QStringLiteral("archive"), QStringLiteral("-o"), QStringLiteral("{targetDir}/runner.tar"), QStringLiteral("HEAD")});
     QJsonObject feed;
-    feed.insert(QStringLiteral("kelvaroq"), QJsonObject{{QStringLiteral("tag"), QStringLiteral("v1.0")},
+    feed.insert(QStringLiteral("xsemu"), QJsonObject{{QStringLiteral("protocol"), true}, {QStringLiteral("default"), true}, {QStringLiteral("name"), QStringLiteral("XSEmu Core (legacy)")}});
+    feed.insert(QStringLiteral("fake-release"), QJsonObject{{QStringLiteral("tag"), QStringLiteral("v1.0")},
                                                          {QStringLiteral("asset"), QStringLiteral("fake-1.0.zip")},
                                                          {QStringLiteral("sha256"), QFileInfo::exists(m_zip) ? sha256(m_zip) : QString(64, QLatin1Char('0'))},
                                                          {QStringLiteral("url"), QUrl::fromLocalFile(m_zip).toString()},
                                                          {QStringLiteral("executable"), QStringLiteral("native/engine")}});
-    feed.insert(QStringLiteral("victory-7900xtx"), QJsonObject{{QStringLiteral("tag"), QStringLiteral("v1.0")},
+    feed.insert(QStringLiteral("fake-release-b"), QJsonObject{{QStringLiteral("tag"), QStringLiteral("v1.0")},
                                                                 {QStringLiteral("asset"), QStringLiteral("fake-1.0.zip")},
                                                                 {QStringLiteral("sha256"), QString(64, QLatin1Char('a'))},
                                                                 {QStringLiteral("url"), QUrl::fromLocalFile(m_zip).toString()},
                                                                 {QStringLiteral("executable"), QStringLiteral("native/engine")}});
-    feed.insert(QStringLiteral("percyscarlett"), QJsonObject{{QStringLiteral("keep"), true}});
-    for (const char* id : {"victory-nvidia", "xvalkyrie", "openscarlett", "mandy", "victory-lite", "foxhound", "whiplash-amd", "whiplash-nvidia"})
+    feed.insert(QStringLiteral("fake-no-precache"), QJsonObject{{QStringLiteral("keep"), true}});
+    for (const char* id : {"victory-nvidia", "fake-port", "fake-port-b", "fake-mandy", "fake-lite", "fake-hound", "fake-archive", "fake-archive-b"})
         feed.insert(QLatin1String(id), QJsonObject{{QStringLiteral("keep"), true}});
-    feed.insert(QStringLiteral("victory-dexnom"), QJsonObject{{QStringLiteral("commit"), m_commit.isEmpty() ? QString(40, QLatin1Char('0')) : m_commit},
+    feed.insert(QStringLiteral("fake-source"), QJsonObject{{QStringLiteral("commit"), m_commit.isEmpty() ? QString(40, QLatin1Char('0')) : m_commit},
                                                                {QStringLiteral("repo"), QUrl::fromLocalFile(repo).toString()},
                                                                {QStringLiteral("buildSteps"), buildSteps},
                                                                {QStringLiteral("artifacts"), QJsonObject{{QStringLiteral("runner.tar"), QStringLiteral("runner.tar")}}},
                                                                {QStringLiteral("executable"), QStringLiteral("runner.tar")}});
-    feed.insert(QStringLiteral("coolfox"), QJsonObject{{QStringLiteral("commit"), m_commit.isEmpty() ? QString(40, QLatin1Char('0')) : m_commit},
+    feed.insert(QStringLiteral("fake-mirrors"), QJsonObject{{QStringLiteral("commit"), m_commit.isEmpty() ? QString(40, QLatin1Char('0')) : m_commit},
                                                         {QStringLiteral("tree"), m_tree},
                                                         {QStringLiteral("remotes"), QJsonArray{QUrl::fromLocalFile(m_dir.filePath(QStringLiteral("remote-gone.git"))).toString(),
                                                                                                QUrl::fromLocalFile(m_dir.filePath(QStringLiteral("remote-fork.git"))).toString(),
@@ -228,70 +220,37 @@ void TestRunners::initTestCase()
 void TestRunners::curatedList()
 {
     const QList<RunnerSpec>& list = Runners::curated();
-    QCOMPARE(list.size(), 15);
-    // the XSEmu Core first, its legacy Core second: both ship with the launcher
+    // the launcher's Core first, then VIctory-NVIDIA and KytyPS5; the feed adds the tests' stand-ins after them
     QCOMPARE(list.first().id, QString::fromLatin1(Runners::XSEmuCore));
-    QCOMPARE(list.at(1).id, QString::fromLatin1(Runners::XSEmuLegacy));
+    QCOMPARE(list.first().name, QStringLiteral("XSEmu Nova"));
     QVERIFY(list.first().isBundled());
-    QVERIFY(list.at(1).speaksCoreProtocol());
+    QCOMPARE(list.at(1).id, QStringLiteral("victory-nvidia"));
+    QCOMPARE(list.at(2).id, QString::fromLatin1(Runners::KytyPS5));
     for (const RunnerSpec& r : list) {
         QVERIFY2(Runners::find(r.id) == &r, qPrintable(r.id));
-        QVERIFY2(r.isPinned() || r.shipsWithLauncher(), qPrintable(r.id)); // the feed re-pins the Windows-only ones here
-        if (!r.speaksCoreProtocol()) {
-            QVERIFY(!r.canPause && !r.canOverlay);
-            QCOMPARE(r.embed, RunnerSpec::Embed::Docked);
-        }
+        QVERIFY2(r.isPinned() || r.shipsWithLauncher(), qPrintable(r.id));
     }
-    // two forks take one console: VIctory (DexNom) has no Series S mode, and VIctory-LITE's own 4 GB
-    // launcher always starts a Series S, so games that use either run as that console
-    for (const RunnerSpec& r : list) {
-        if (r.id == QLatin1String("victory-dexnom"))
-            QCOMPARE(r.consoleOnly, QStringLiteral("anaconda"));
-        else if (r.id == QLatin1String("victory-lite"))
-            QCOMPARE(r.consoleOnly, QStringLiteral("lockhart"));
-        else if (r.id == QLatin1String(Runners::XSEmuCore))
-            QCOMPARE(r.consoleOnly, QStringLiteral("lockhart")); // its command line always asks for a Series S
-        else
-            QVERIFY2(r.consoleOnly.isEmpty(), qPrintable(r.id));
-    }
-    QVERIFY(!Runners::find(Runners::XSEmuLegacy)->pinsConsole());
-    QVERIFY(Runners::find(QStringLiteral("victory-dexnom"))->pinsConsole());
-    QVERIFY(Runners::find(QStringLiteral("victory-lite"))->pinsConsole());
+    QCOMPARE(list.first().consoleOnly, QStringLiteral("lockhart")); // its command line always asks for a Series S
 
-    const RunnerSpec* k = Runners::find(QStringLiteral("kelvaroq"));
-    QCOMPARE(k->precache.size(), 2);
-    QVERIFY(k->precache.first().check);
-    QCOMPARE(k->precache.last().cancel, RunnerSpec::PrecacheCancel::CloseStdin);
-    QCOMPARE(k->stop, RunnerSpec::Stop::SysCommandClose);
-    QVERIFY(!k->note.isEmpty());
-
-    const QStringList args = RunnerSpec::expand(k->launchArgs, k->tokens(QStringLiteral("/g"), QStringLiteral("/g/Game.exe"), QStringLiteral("T"), QStringLiteral("lockhart"), 0));
-    QCOMPARE(args, (QStringList{QStringLiteral("run"), QDir::toNativeSeparators(QStringLiteral("/g/Game.exe")), QStringLiteral("--console"), QStringLiteral("series-s"), QStringLiteral("--execute")}));
-    QCOMPARE(QDir::fromNativeSeparators(k->resolvedCacheDir()), QDir(Paths::runnerDir(QStringLiteral("kelvaroq"))).filePath(QStringLiteral("cache")));
-    QCOMPARE(RunnerSpec::expand(QStringLiteral("{rtFlag} {unknown}"), k->tokens({}, {}, {}, QStringLiteral("anaconda"), 0)), QStringLiteral("--no-rt {unknown}"));
-
-    // cool_fox: always a Series S, whatever the game's console (its environment: tst_controllers)
-    const RunnerSpec* f = Runners::find(QStringLiteral("coolfox"));
-    QVERIFY(f);
-    QCOMPARE(f->name, QStringLiteral("cool_fox (codec_d)"));
-    QCOMPARE(f->badge, QStringLiteral("NVIDIA \u00B7 tuned on RTX 5090 (32 GB RAM)"));
-    const auto tokens = f->tokens(QStringLiteral("/g"), QStringLiteral("/g/Game.exe"), QStringLiteral("T"), QStringLiteral("anaconda"), 0);
-    QCOMPARE(RunnerSpec::expand(f->launchArgs, tokens),
-             (QStringList{QStringLiteral("run"), QDir::toNativeSeparators(QStringLiteral("/g/Game.exe")), QStringLiteral("--console"), QStringLiteral("series-s"), QStringLiteral("--execute")}));
-    QCOMPARE(f->precache.size(), 2);
-    QCOMPARE(RunnerSpec::expand(f->precache.first().args, tokens).mid(0, 2), (QStringList{QStringLiteral("shaders"), QStringLiteral("--jobs")}));
-    QCOMPARE(RunnerSpec::expand(f->precache.last().args, tokens).mid(0, 2), (QStringList{QStringLiteral("warm"), QStringLiteral("--used")}));
-    QCOMPARE(f->precache.last().needs, QStringList{QStringLiteral("{cacheDir}/pipelines/known-pipelines.bin")});
+    // KytyPS5 runs PS5 games only, from its release zip, with `--game <folder>`
+    const RunnerSpec* k = Runners::find(QString::fromLatin1(Runners::KytyPS5));
+    QVERIFY(k);
+    QCOMPARE(k->platform, RunnerSpec::Platform::Ps5);
+    QCOMPARE(k->install, RunnerSpec::Install::ReleaseAsset);
+    QVERIFY(k->assetName.contains(k->releaseTag)); // so the version picker can swap the tag
+    const auto tokens = k->tokens(QStringLiteral("/g"), QStringLiteral("/g/eboot.bin"), QStringLiteral("T"), QStringLiteral("lockhart"), 0);
+    QCOMPARE(k->runArguments(tokens, {}, QVariantMap{{QStringLiteral("resolution"), QStringLiteral("2560x1440")}}),
+             (QStringList{QStringLiteral("--game"), QDir::toNativeSeparators(QStringLiteral("/g")), QStringLiteral("--screen-width"), QStringLiteral("2560"),
+                          QStringLiteral("--screen-height"), QStringLiteral("1440")}));
 }
 
 // The pre-cache is a declared capability, not a name: a spec with no steps has none, and everything
 // that offers or refuses a pre-cache reads these two answers rather than the runner's id.
 void TestRunners::precacheCapability()
 {
-    const RunnerSpec* k = Runners::find(QStringLiteral("kelvaroq"));
+    const RunnerSpec* k = Runners::find(QStringLiteral("victory-nvidia"));
     QVERIFY(k);
     QVERIFY(k->supportsPrecache());
-    QVERIFY(k->precacheUnsupportedReason().contains(QStringLiteral("no shader pre-cache")));
 
     RunnerSpec port; // a port that builds its shaders while the game runs, as the list would declare it
     port.install = RunnerSpec::Install::ReleaseAsset;
@@ -301,499 +260,6 @@ void TestRunners::precacheCapability()
     QVERIFY(!port.supportsPrecache());
     QCOMPARE(port.precacheUnsupportedReason(),
              QStringLiteral("Example Port has no shader pre-cache; it builds what it needs while the game runs."));
-}
-
-// PercyScarlett: the zip wraps one folder, the exe sits in it, the launch line is its play.bat's,
-// and it declares no pre-cache, so the launcher must treat it as "precaching unsupported".
-void TestRunners::percyScarlett()
-{
-    const RunnerSpec* p = Runners::find(QStringLiteral("percyscarlett"));
-    QVERIFY(p);
-    QCOMPARE(p->repo, QStringLiteral("rpatty-dev/PercyScarlett"));
-    QCOMPARE(p->licence, QStringLiteral("GPL-3.0"));
-    QCOMPARE(p->releaseTag, QStringLiteral("v1.0.0"));
-    QCOMPARE(p->assetName, QStringLiteral("PercyScarlett_v1.0.0_runtime_Win64.zip"));
-    QCOMPARE(p->assetSha256, QStringLiteral("776770c03bed58b58141b59f97dc6062b6e252804eca91454871996a97531fad"));
-    QCOMPARE(p->executable, QStringLiteral("victory.exe"));
-    QVERIFY(p->isPinned()); // the feed stands it in on any OS, as it does for the other Windows-only runners
-    QVERIFY(!p->supportsPrecache());
-    // a folder with a drive on Windows: {gameExeDir} is absolutePath(gameExe), and a path rooted at
-    // "/" alone means "the root of the current drive" there, which the assertion would then miss
-#ifdef Q_OS_WIN
-    const QString gameDir = QStringLiteral("C:/Games/g");
-#else
-    const QString gameDir = QStringLiteral("/g");
-#endif
-    const QString gameExe = gameDir + QStringLiteral("/Game.exe");
-    const auto tokens = p->tokens(gameDir, gameExe, QStringLiteral("T"), QStringLiteral("anaconda"), 0);
-    QCOMPARE(RunnerSpec::expand(p->launchArgs, tokens),
-             (QStringList{QStringLiteral("run"), QDir::toNativeSeparators(gameExe), QStringLiteral("--execute"), QStringLiteral("--console"),
-                          QStringLiteral("series-s")}));
-    // every data folder it writes goes into the runner's own directory, so moving the runner moves them
-    QStringList env;
-    for (const auto& [key, value] : p->environment)
-        env << key + QLatin1Char('=') + QDir::fromNativeSeparators(RunnerSpec::expand(value, tokens));
-    QVERIFY2(env.contains(QStringLiteral("VICTORY_LEVELS_ON_DEMAND=1")), qPrintable(env.join(QLatin1Char(' '))));
-    QVERIFY2(env.contains(QStringLiteral("VICTORY_GAME_DIR=") + gameDir), qPrintable(env.join(QLatin1Char(' '))));
-    const QString runnerDir = QDir::fromNativeSeparators(Paths::runnerDir(p->id));
-    QVERIFY2(env.contains(QStringLiteral("VICTORY_CACHE_DIR=") + runnerDir + QStringLiteral("/cache")), qPrintable(env.join(QLatin1Char(' '))));
-    QVERIFY2(env.contains(QStringLiteral("VICTORY_DATA_DIR=") + runnerDir + QStringLiteral("/data")), qPrintable(env.join(QLatin1Char(' '))));
-}
-
-// Mandy and VIctory-LITE: neither publishes a release, so both are pinned commits built on this PC,
-// and each one's switches come from its own sources. Mandy is the only runner that is not a VIctory
-// fork and the only one whose workspace sits under a subfolder of its checkout.
-void TestRunners::mandyAndVictoryLite()
-{
-    const QString gameExe = QStringLiteral("C:/Games/My Dump/game_scarlett_master.exe");
-    const RunnerSpec* m = Runners::find(QStringLiteral("mandy"));
-    QVERIFY(m);
-    QCOMPARE(m->repo, QStringLiteral("ProjectLeonida/mandy"));
-    QCOMPARE(m->licence, QStringLiteral("GPL-3.0"));
-    QCOMPARE(m->install, RunnerSpec::Install::BuildFromSource);
-    QCOMPARE(m->commit, QStringLiteral("b589e0fe0b627cb39402c30d60a7b17da66e8023"));
-    QCOMPARE(m->tree, QStringLiteral("f64cf5171ad3c9d6e51bda77796e2b21f31318ff"));
-    QVERIFY(m->isPinned()); // the feed stands it in on any OS, as it does for the other Windows-only runners
-    QCOMPARE(m->executable, QStringLiteral("leonida.exe"));
-    QCOMPARE(m->toolchains, (QStringList{QStringLiteral("git"), QStringLiteral("msvc"), QStringLiteral("rust")}));
-    // its runtime is the d3d12/ workspace: the launcher's build steps run in the checkout root
-    QCOMPARE(m->buildSteps.size(), 1);
-    QCOMPARE(m->buildSteps.first(), (QStringList{QStringLiteral("cargo"), QStringLiteral("build"), QStringLiteral("--locked"), QStringLiteral("--profile"), QStringLiteral("diag"),
-                                                 QStringLiteral("-p"), QStringLiteral("leonida"), QStringLiteral("--features"), QStringLiteral("diagnostics,mimalloc"),
-                                                 QStringLiteral("--manifest-path"), QStringLiteral("d3d12/Cargo.toml")}));
-    QCOMPARE(m->artifacts.size(), 1);
-    QCOMPARE(m->artifacts.first().first, QStringLiteral("diag/leonida.exe"));
-    QCOMPARE(m->artifacts.first().second, QStringLiteral("leonida.exe"));
-    QVERIFY(m->fetches.isEmpty()); // the repository carries what the runtime build needs
-    QVERIFY(m->buildNote.contains(QStringLiteral("long build")));
-    QVERIFY(m->note.contains(QStringLiteral("your own dump")));
-    QVERIFY(m->note.contains(QStringLiteral("never bundles")));
-    // its own console switch takes the game's setting
-    const auto lockhart = m->tokens(QStringLiteral("/g"), gameExe, QStringLiteral("T"), QStringLiteral("lockhart"), 0);
-    QCOMPARE(RunnerSpec::expand(m->launchArgs, lockhart),
-             (QStringList{QStringLiteral("run"), QDir::toNativeSeparators(gameExe), QStringLiteral("--execute"), QStringLiteral("--console"), QStringLiteral("series-s")}));
-    QCOMPARE(RunnerSpec::expand(m->launchArgs, m->tokens(QStringLiteral("/g"), gameExe, QStringLiteral("T"), QStringLiteral("anaconda"), 0)).last(),
-             QStringLiteral("series-x"));
-    // every folder it writes is the runner's own, so moving the runner moves them
-    QCOMPARE(m->configFile, QStringLiteral("{runnerDir}/data/leonida.toml"));
-    QStringList env;
-    for (const auto& [key, value] : m->environment)
-        env << key + QLatin1Char('=') + QDir::fromNativeSeparators(RunnerSpec::expand(value, lockhart));
-    const QString mandyDir = QDir::fromNativeSeparators(Paths::runnerDir(m->id));
-    QVERIFY2(env.contains(QStringLiteral("LEONIDA_CONFIG=") + mandyDir + QStringLiteral("/data/leonida.toml")), qPrintable(env.join(QLatin1Char(' '))));
-    QVERIFY2(env.contains(QStringLiteral("LEONIDA_CACHE_DIR=") + mandyDir + QStringLiteral("/cache")), qPrintable(env.join(QLatin1Char(' '))));
-    QVERIFY2(env.contains(QStringLiteral("LEONIDA_DATA_DIR=") + mandyDir + QStringLiteral("/data")), qPrintable(env.join(QLatin1Char(' '))));
-    QVERIFY2(env.contains(QStringLiteral("LEONIDA_PIPELINE_BOOK=1")), qPrintable(env.join(QLatin1Char(' '))));
-    QCOMPARE(m->configPaths.size(), 3);
-    // its own play script translates shaders.rpf first, then builds the pipelines earlier runs drew
-    QVERIFY(m->supportsPrecache());
-    QCOMPARE(m->precache.size(), 2);
-    QCOMPARE(RunnerSpec::expand(m->precache.first().args, lockhart).mid(0, 2), (QStringList{QStringLiteral("shaders"), QStringLiteral("--jobs")}));
-    QCOMPARE(RunnerSpec::expand(m->precache.first().args, lockhart).last(), QDir::toNativeSeparators(QStringLiteral("/g")));
-    // no need on the shader step: a missing archive would end the warm-up before the pipelines after it
-    QVERIFY(m->precache.first().needs.isEmpty());
-    QCOMPARE(RunnerSpec::expand(m->precache.last().args, lockhart).mid(0, 2), (QStringList{QStringLiteral("warm"), QStringLiteral("--used")}));
-    QCOMPARE(m->precache.last().parser, QStringLiteral("victory-warm"));
-    QCOMPARE(m->precache.last().needs, QStringList{QStringLiteral("{cacheDir}/pipelines/known-pipelines.bin")});
-    QVERIFY(m->settings.isEmpty()); // no switch of its own: its F1 menu owns those
-    QVERIFY(m->options.isEmpty());
-
-    const RunnerSpec* lite = Runners::find(QStringLiteral("victory-lite"));
-    QVERIFY(lite);
-    QCOMPARE(lite->repo, QStringLiteral("vix0e0e/VIctory-LITE"));
-    QCOMPARE(lite->licence, QStringLiteral("GPL-3.0"));
-    QCOMPARE(lite->install, RunnerSpec::Install::BuildFromSource);
-    QCOMPARE(lite->commit, QStringLiteral("f702b8022a9f525787af5f804e97ec0b4cb2e5dd"));
-    QCOMPARE(lite->tree, QStringLiteral("9c5fa4aa2f5c9ef3510ef1fbe5cdc77918176d99"));
-    QVERIFY(lite->isPinned());
-    QCOMPARE(lite->executable, QStringLiteral("victory.exe"));
-    QCOMPARE(lite->buildSteps.size(), 1);
-    QCOMPARE(lite->buildSteps.first(), (QStringList{QStringLiteral("cargo"), QStringLiteral("build"), QStringLiteral("--locked"), QStringLiteral("--release"), QStringLiteral("-p"),
-                                                 QStringLiteral("victory"), QStringLiteral("--features"), QStringLiteral("diagnostics"), QStringLiteral("--bins"),
-                                                 QStringLiteral("--target"), QStringLiteral("x86_64-pc-windows-msvc")}));
-    QCOMPARE(lite->artifacts.size(), 1);
-    QCOMPARE(lite->artifacts.first().first, QStringLiteral("x86_64-pc-windows-msvc/release/victory.exe"));
-    QCOMPARE(lite->artifacts.first().second, QStringLiteral("victory.exe"));
-    QVERIFY(lite->buildNote.contains(QStringLiteral("long build")));
-    QVERIFY(lite->note.contains(QStringLiteral("never bundles")));
-    // its own 4 GB command line: always a Series S, as its Play-4GB-VRAM.cmd starts it, and declared
-    // so the console row is pinned instead of silently ignored
-    QCOMPARE(lite->consoleOnly, QStringLiteral("lockhart"));
-    QVERIFY(lite->pinsConsole());
-    QVERIFY(m->consoleOnly.isEmpty());
-    const auto liteTokens = lite->tokens(QStringLiteral("/g"), gameExe, QStringLiteral("T"), QStringLiteral("anaconda"), 0);
-    QCOMPARE(RunnerSpec::expand(lite->launchArgs, liteTokens),
-             (QStringList{QStringLiteral("run"), QDir::toNativeSeparators(gameExe), QStringLiteral("--console"), QStringLiteral("series-s"), QStringLiteral("--execute")}));
-    // the four switches are its own, each read from the environment for this game only
-    QCOMPARE(lite->settings.size(), 4);
-    QStringList declared;
-    for (const RunnerSpec::Setting& setting : lite->settings) {
-        QCOMPARE(setting.values.first(), QString()); // Default: nothing set, the profile's value stays
-        QCOMPARE(setting.labels.size(), setting.values.size());
-        QVERIFY(setting.arguments.isEmpty());
-        declared << setting.variable;
-    }
-    QCOMPARE(declared, (QStringList{QStringLiteral("VICTORY_RENDER_SCALE"), QStringLiteral("VICTORY_DISPLAY_MODE"),
-                                    QStringLiteral("VICTORY_TEXTURE_MAX_DIM"), QStringLiteral("VICTORY_TEXTURE_PRESSURE_CAP")}));
-    QVERIFY(lite->options.isEmpty());
-    QVERIFY(lite->settingEnvironment({}).isEmpty());
-    const auto chosen = lite->settingEnvironment({{QStringLiteral("renderScale"), QStringLiteral("0.75")},
-                                                  {QStringLiteral("texturePressure"), QStringLiteral("0")},
-                                                  {QStringLiteral("textureMaxDim"), QStringLiteral("not a value it declares")}});
-    QCOMPARE(chosen.size(), 2); // a value the runner does not declare is the runner's own default
-    QVERIFY2(chosen.contains(qMakePair(QStringLiteral("VICTORY_RENDER_SCALE"), QStringLiteral("0.75"))), qPrintable(lite->settings.first().variable));
-    QVERIFY2(chosen.contains(qMakePair(QStringLiteral("VICTORY_TEXTURE_PRESSURE_CAP"), QStringLiteral("0"))), qPrintable(lite->settings.last().variable));
-    // its environment is its Play-4GB-VRAM.cmd profile, so an unchanged setting keeps those values
-    QStringList liteEnv;
-    for (const auto& [key, value] : lite->environment)
-        liteEnv << key + QLatin1Char('=') + QDir::fromNativeSeparators(RunnerSpec::expand(value, liteTokens));
-    QVERIFY2(liteEnv.contains(QStringLiteral("VICTORY_DISPLAY_MODE=1920x1080")), qPrintable(liteEnv.join(QLatin1Char(' '))));
-    QVERIFY2(liteEnv.contains(QStringLiteral("VICTORY_RENDER_SCALE=0.5")), qPrintable(liteEnv.join(QLatin1Char(' '))));
-    QVERIFY2(liteEnv.contains(QStringLiteral("VICTORY_TEXTURE_MAX_DIM=512")), qPrintable(liteEnv.join(QLatin1Char(' '))));
-    QVERIFY2(liteEnv.contains(QStringLiteral("VICTORY_TEXTURE_PRESSURE_CAP=1")), qPrintable(liteEnv.join(QLatin1Char(' '))));
-    QString skip;
-    for (const QString& entry : liteEnv) {
-        if (entry.startsWith(QStringLiteral("VICTORY_SKIP_PIPELINES=")))
-            skip = entry;
-    }
-    QVERIFY2(skip.split(QLatin1Char(',')).size() >= 40, qPrintable(skip)); // its non-ray-tracing skip list
-    QCOMPARE(lite->recommendFor, RunnerSpec::Vendor::Any);
-    QCOMPARE(lite->recommendMinVramBytes, 2 * kGb);
-    QCOMPARE(lite->recommendMaxVramBytes, 6 * kGb);
-    QCOMPARE(lite->recommendMinRamBytes, 14 * kGb);
-}
-
-// Foxhound: a cool_fox fork that publishes tested Windows builds, so it is pinned to one release asset
-// and its digest, with the switch set its own launcher tests. DLSS needs NVIDIA's Streamline, which
-// the launcher leaves in the runner's own folder; Windows 10 needs Microsoft's runtime in D3D12/.
-void TestRunners::foxhound()
-{
-    const QString gameExe = QStringLiteral("C:/Games/My Dump/game_scarlett_master.exe");
-    const RunnerSpec* f = Runners::find(QStringLiteral("foxhound"));
-    QVERIFY(f);
-    QCOMPARE(f->name, QStringLiteral("Foxhound"));
-    QCOMPARE(f->repo, QStringLiteral("readmet3xt-lab/foxhound"));
-    QCOMPARE(f->licence, QStringLiteral("GPL-3.0"));
-    QCOMPARE(f->install, RunnerSpec::Install::ReleaseAsset);
-    QCOMPARE(f->releaseTag, QStringLiteral("v0.8.2"));
-    QCOMPARE(f->assetName, QStringLiteral("foxhound-windows-x64.zip"));
-    QCOMPARE(f->assetSha256, QStringLiteral("cef02b7ced6347a59dde0e3088c14bb6e6255034d0451a3121804261908b72ee"));
-    QCOMPARE(f->executable, QStringLiteral("victory.exe"));
-    QVERIFY(f->isPinned()); // the feed stands it in on any OS, as it does for the other Windows-only runners
-    QVERIFY(f->toolchains.isEmpty()); // a release: nothing to build, and no tool notice blocks it
-    QCOMPARE(f->runtimeFile, QStringLiteral("D3D12/D3D12Core.dll")); // Windows 10 needs Microsoft's runtime beside it
-    QVERIFY(f->runtimeHint.contains(QStringLiteral("get-d3d12")));
-    QVERIFY(f->note.contains(QStringLiteral("your own dump")));
-    QVERIFY(f->note.contains(QStringLiteral("never bundles")));
-    QVERIFY(f->note.contains(QStringLiteral("Windows 10")));
-    QVERIFY(f->note.contains(QStringLiteral("get-d3d12")));
-    QVERIFY(f->note.contains(QStringLiteral("unsigned")));
-    QVERIFY(f->note.contains(QStringLiteral("Streamline")));
-    QCOMPARE(f->recommendFor, RunnerSpec::Vendor::Nvidia);
-    QVERIFY(f->recommendNeedsMeshShaders);
-    QCOMPARE(f->recommendMinRamBytes, 30 * kGb);
-    // the game's console setting reaches the runner's own console switch
-    const auto tokens = f->tokens(QStringLiteral("/g"), gameExe, QStringLiteral("T"), QStringLiteral("lockhart"), 0);
-    QCOMPARE(RunnerSpec::expand(f->launchArgs, tokens),
-             (QStringList{QStringLiteral("run"), QDir::toNativeSeparators(gameExe), QStringLiteral("--execute"), QStringLiteral("--console"),
-                          QStringLiteral("series-s")}));
-    QCOMPARE(RunnerSpec::expand(f->launchArgs, f->tokens(QStringLiteral("/g"), gameExe, QStringLiteral("T"), QStringLiteral("anaconda"), 0)).last(),
-             QStringLiteral("series-x"));
-    // every folder it writes is the runner's own, so moving the runner moves them
-    QStringList env;
-    for (const auto& [key, value] : f->environment)
-        env << key + QLatin1Char('=') + QDir::fromNativeSeparators(RunnerSpec::expand(value, tokens));
-    const QString runnerDir = QDir::fromNativeSeparators(Paths::runnerDir(f->id));
-    QVERIFY2(env.contains(QStringLiteral("VICTORY_GAME_DIR=") + QDir::fromNativeSeparators(QStringLiteral("/g"))), qPrintable(env.join(QLatin1Char(' '))));
-    QVERIFY2(env.contains(QStringLiteral("VICTORY_CACHE_DIR=") + runnerDir + QStringLiteral("/cache")), qPrintable(env.join(QLatin1Char(' '))));
-    QVERIFY2(env.contains(QStringLiteral("VICTORY_DATA_DIR=") + runnerDir + QStringLiteral("/data")), qPrintable(env.join(QLatin1Char(' '))));
-    QVERIFY2(env.contains(QStringLiteral("VICTORY_STREAMLINE_DIR=") + runnerDir + QStringLiteral("/streamline/bin/x64")), qPrintable(env.join(QLatin1Char(' '))));
-    QVERIFY2(env.contains(QStringLiteral("VICTORY_LEAVE_OUT=02384a60fda6f2d0,731a39171b568298")), qPrintable(env.join(QLatin1Char(' '))));
-    QVERIFY2(env.contains(QStringLiteral("VICTORY_PIPELINE_BOOK=1")), qPrintable(env.join(QLatin1Char(' '))));
-    QVERIFY2(f->clearEnvironment.contains(QStringLiteral("VICTORY_CONFIG")), "a stray config file must not win over the paths here");
-    QVERIFY2(f->clearEnvironment.contains(QStringLiteral("VICTORY_KEYS")), "the game's own scripted keys are not this launcher's");
-    // DLSS is a card switch, on by default; the mode and the rest are per-game choices
-    QCOMPARE(f->options.size(), 1);
-    QCOMPARE(f->options.first().key, QStringLiteral("dlss"));
-    QVERIFY(f->options.first().on);
-    QCOMPARE(f->options.first().environment, (QList<QPair<QString, QString>>{{QStringLiteral("VICTORY_DLSS"), QStringLiteral("1")}}));
-    QCOMPARE(f->settings.size(), 6);
-    QStringList declared;
-    for (const RunnerSpec::Setting& setting : f->settings) {
-        QCOMPARE(setting.values.first(), QString()); // Default: nothing set, the profile's value stays
-        QCOMPARE(setting.labels.size(), setting.values.size());
-        QVERIFY(setting.arguments.isEmpty());
-        QVERIFY(!setting.description.isEmpty());
-        declared << setting.variable;
-    }
-    QCOMPARE(declared, (QStringList{QStringLiteral("VICTORY_NATIVE_1440P"), QStringLiteral("VICTORY_DLSS_MODE"), QStringLiteral("VICTORY_FRAMEGEN"),
-                                    QStringLiteral("VICTORY_FRAME_INTERVAL_MS"), QStringLiteral("VICTORY_VRAM_BUDGET_MB"), QStringLiteral("VICTORY_LEVELS_ON_DEMAND")}));
-    QVERIFY(f->settingEnvironment({}).isEmpty());
-    const auto chosen = f->settingEnvironment({{QStringLiteral("native1440"), QStringLiteral("1")},
-                                               {QStringLiteral("dlssMode"), QStringLiteral("balanced")},
-                                               {QStringLiteral("framegen"), QStringLiteral("1")},
-                                               {QStringLiteral("fps"), QStringLiteral("16.667")},
-                                               {QStringLiteral("vram"), QStringLiteral("12288")},
-                                               {QStringLiteral("textures"), QStringLiteral("1")}});
-    QCOMPARE(chosen.size(), 6);
-    QVERIFY2(chosen.contains(qMakePair(QStringLiteral("VICTORY_NATIVE_1440P"), QStringLiteral("1"))), qPrintable(f->settings.first().variable));
-    QVERIFY2(chosen.contains(qMakePair(QStringLiteral("VICTORY_FRAME_INTERVAL_MS"), QStringLiteral("16.667"))), qPrintable(f->settings.at(3).variable));
-    // the same two steps cool_fox carries: shaders, then the pipelines earlier runs drew with
-    QCOMPARE(f->precache.size(), 2);
-    QCOMPARE(f->precache.first().parser, QStringLiteral("coolfox-shaders"));
-    QCOMPARE(RunnerSpec::expand(f->precache.first().args, tokens).mid(0, 2), (QStringList{QStringLiteral("shaders"), QStringLiteral("--jobs")}));
-    QCOMPARE(f->precache.last().parser, QStringLiteral("victory-warm"));
-    QCOMPARE(RunnerSpec::expand(f->precache.last().args, tokens).mid(0, 2), (QStringList{QStringLiteral("warm"), QStringLiteral("--used")}));
-    QCOMPARE(f->precache.last().needs, QStringList{QStringLiteral("{cacheDir}/pipelines/known-pipelines.bin")});
-    QCOMPARE(f->stop, RunnerSpec::Stop::SysCommandClose);
-    QCOMPARE(f->embed, RunnerSpec::Embed::Docked);
-}
-
-// The Whiplash team's two forks have no Git home: each is a source archive on the mirror, pinned by
-// its SHA-256, built with cargo in the archive's root, and never a prebuilt program.
-void TestRunners::whiplash()
-{
-    const QString gameExe = QStringLiteral("C:/Games/My Dump/game_scarlett_master.exe");
-    for (const auto& [id, exe, vendor] : QList<std::tuple<QString, QString, RunnerSpec::Vendor>>{
-             {QStringLiteral("whiplash-amd"), QStringLiteral("victory.exe"), RunnerSpec::Vendor::Amd},
-             {QStringLiteral("whiplash-nvidia"), QStringLiteral("whiplash-nvidia.exe"), RunnerSpec::Vendor::Nvidia}}) {
-        const RunnerSpec* w = Runners::find(id);
-        QVERIFY2(w, qPrintable(id));
-        QCOMPARE(w->install, RunnerSpec::Install::BuildFromSource);
-        QVERIFY(w->buildsFromArchive());
-        QVERIFY(w->commit.isEmpty() && w->repo.isEmpty() && w->remotes.isEmpty() && w->fetches.isEmpty());
-        QCOMPARE(w->author, QStringLiteral("the Whiplash team"));
-        QCOMPARE(w->licence, QStringLiteral("GPL-3.0-or-later"));
-        QCOMPARE(w->recommendFor, vendor);
-        QVERIFY(w->isPinned());
-        QVERIFY(!w->releaseTag.isEmpty());
-        QCOMPARE(w->pinnedVersion(), w->releaseTag);
-        QCOMPARE(w->downloadUrl(), QStringLiteral("https://files.zortos.me/whiplash/%1/%2").arg(w->releaseTag, w->assetName));
-        QCOMPARE(w->sourceLabel(), QStringLiteral("files.zortos.me/whiplash/%1/%2").arg(w->releaseTag, w->assetName));
-        QVERIFY(w->assetName.endsWith(QLatin1String("-source.zip")));
-        QCOMPARE(w->assetSha256.size(), 64);
-        QCOMPARE(w->assetSha256, w->assetSha256.toLower());
-        // built here: Rust and the C++ build tools, no Git (there is no repository to clone)
-        QCOMPARE(w->requiredTools(), (QStringList{QStringLiteral("msvc"), QStringLiteral("rust")}));
-        QCOMPARE(w->buildSteps, (QList<QStringList>{{QStringLiteral("cargo"), QStringLiteral("build"), QStringLiteral("--locked"), QStringLiteral("--release"), QStringLiteral("-p"),
-                                                     QStringLiteral("victory"), QStringLiteral("--bins"), QStringLiteral("--target"), QStringLiteral("x86_64-pc-windows-msvc")}}));
-        QCOMPARE(w->artifacts, (QList<QPair<QString, QString>>{{QStringLiteral("x86_64-pc-windows-msvc/release/") + exe, exe}}));
-        QCOMPARE(w->executable, exe);
-        QVERIFY(w->fileSha256.isEmpty() && w->copyFiles.isEmpty());
-        QVERIFY(w->consoleOnly.isEmpty());
-        QCOMPARE(w->precache.size(), 2);
-        const auto tokens = w->tokens(QStringLiteral("/g"), gameExe, QStringLiteral("T"), QStringLiteral("anaconda"), 0);
-        QCOMPARE(RunnerSpec::expand(w->precache.first().args, tokens), (QStringList{QStringLiteral("shaders"), QDir::toNativeSeparators(QStringLiteral("/g"))}));
-        QCOMPARE(RunnerSpec::expand(w->precache.last().args, tokens), (QStringList{QStringLiteral("warm"), QStringLiteral("--used")}));
-        QCOMPARE(w->precache.last().needs, QStringList{QStringLiteral("{cacheDir}/pipelines/known-pipelines.bin")});
-        QStringList env;
-        for (const auto& [key, value] : w->environment)
-            env << key + QLatin1Char('=') + QDir::fromNativeSeparators(RunnerSpec::expand(value, tokens));
-        QVERIFY2(env.contains(QStringLiteral("VICTORY_GAME_DIR=") + QFileInfo(gameExe).absolutePath()), qPrintable(env.join(QLatin1Char(' '))));
-        QVERIFY2(env.contains(QStringLiteral("VICTORY_DATA_DIR=") + Paths::runnerDir(id) + QStringLiteral("/data")), qPrintable(env.join(QLatin1Char(' '))));
-        QVERIFY2(env.contains(QStringLiteral("VICTORY_LOG=warn")), qPrintable(env.join(QLatin1Char(' '))));
-        QVERIFY(w->clearEnvironment.contains(QStringLiteral("VICTORY_KEYS")));
-    }
-
-    // AMD: victory.exe run, the game's console, its launcher's Team default switch set
-    const RunnerSpec* amd = Runners::find(QStringLiteral("whiplash-amd"));
-    QCOMPARE(RunnerSpec::expand(amd->launchArgs, amd->tokens(QStringLiteral("/g"), gameExe, QStringLiteral("T"), QStringLiteral("lockhart"), 0)),
-             (QStringList{QStringLiteral("run"), QDir::toNativeSeparators(gameExe), QStringLiteral("--console"), QStringLiteral("series-s"), QStringLiteral("--execute")}));
-    QCOMPARE(RunnerSpec::expand(amd->launchArgs, amd->tokens(QStringLiteral("/g"), gameExe, QStringLiteral("T"), QStringLiteral("anaconda"), 0)).at(3), QStringLiteral("series-x"));
-    QHash<QString, QString> team;
-    for (const auto& [key, value] : amd->environment)
-        team.insert(key, value);
-    for (const auto& [key, value] : QList<QPair<QString, QString>>{{QStringLiteral("VICTORY_RELAY"), QStringLiteral("2")}, {QStringLiteral("VICTORY_THIN"), QStringLiteral("1")},
-                                                                   {QStringLiteral("VICTORY_JOIN_PARTS"), QStringLiteral("8")}, {QStringLiteral("VICTORY_UPLOAD_AHEAD"), QStringLiteral("1")},
-                                                                   {QStringLiteral("VICTORY_TITLE_PRIORITIES"), QStringLiteral("0")}, {QStringLiteral("VICTORY_SHOW_AFTER"), QStringLiteral("1")}})
-        QCOMPARE(team.value(key), value);
-    QVERIFY(!team.contains(QStringLiteral("VICTORY_AMBIENT")) && !team.contains(QStringLiteral("VICTORY_BVH_BUILDER"))); // switches, below
-
-    // NVIDIA: whiplash-nvidia.exe play; --series-s only for a game set to Series S
-    const RunnerSpec* nv = Runners::find(QStringLiteral("whiplash-nvidia"));
-    QCOMPARE(RunnerSpec::expand(nv->launchArgs, nv->tokens(QStringLiteral("/g"), gameExe, QStringLiteral("T"), QStringLiteral("lockhart"), 0)),
-             (QStringList{QStringLiteral("play"), QDir::toNativeSeparators(gameExe), QStringLiteral("--series-s")}));
-    QCOMPARE(RunnerSpec::expand(nv->launchArgs, nv->tokens(QStringLiteral("/g"), gameExe, QStringLiteral("T"), QStringLiteral("anaconda"), 0)),
-             (QStringList{QStringLiteral("play"), QDir::toNativeSeparators(gameExe)}));
-    QVERIFY(nv->environment.contains(qMakePair(QStringLiteral("VICTORY_HOME"), QStringLiteral("{runnerDir}"))));
-}
-
-// Every Whiplash switch reaches the runtime the way it reads it: environment for victory.exe, --set
-// for whiplash-nvidia.exe play (which clears every other VICTORY_* variable it starts with).
-void TestRunners::whiplashSettings()
-{
-    const QString gameExe = QStringLiteral("C:/g/game_scarlett_master.exe");
-    const RunnerSpec* amd = Runners::find(QStringLiteral("whiplash-amd"));
-    const auto amdTokens = amd->tokens(QStringLiteral("C:/g"), gameExe, QStringLiteral("T"), QStringLiteral("anaconda"), 0);
-    QStringList keys;
-    for (const RunnerSpec::Option& o : amd->options) {
-        keys << o.key;
-        QVERIFY2(!o.description.isEmpty() && !o.environment.isEmpty(), qPrintable(o.key));
-        QVERIFY2(o.arguments.isEmpty() && o.offArguments.isEmpty(), qPrintable(o.key)); // victory.exe run reads its environment
-    }
-    QCOMPARE(keys, (QStringList{QStringLiteral("rayTracing"), QStringLiteral("ambient"), QStringLiteral("safeMode"), QStringLiteral("recordPipelines")}));
-    // Whiplash's defaults: ray tracing and the ambient light on, safe mode and pipeline recording off
-    const QProcessEnvironment defaults = amd->processEnvironment(amdTokens, {}, false);
-    QCOMPARE(defaults.value(QStringLiteral("VICTORY_BVH_BUILDER")), QStringLiteral("1"));
-    QCOMPARE(defaults.value(QStringLiteral("VICTORY_AMBIENT")), QStringLiteral("0.8"));
-    QCOMPARE(defaults.value(QStringLiteral("VICTORY_THIN")), QStringLiteral("1"));
-    QVERIFY(!defaults.contains(QStringLiteral("VICTORY_PIPELINE_BOOK")));
-    QVERIFY(!defaults.contains(QStringLiteral("VICTORY_UNDER_WIDE")));
-    QVERIFY(!defaults.contains(QStringLiteral("VICTORY_OUTPUT")));
-    // a toggle off leaves its variable out, also when the launcher's own environment had it
-    qputenv("VICTORY_BVH_BUILDER", "1");
-    const QProcessEnvironment changed = amd->processEnvironment(
-        amdTokens, {{QStringLiteral("rayTracing"), false}, {QStringLiteral("ambient"), false}, {QStringLiteral("safeMode"), true}, {QStringLiteral("recordPipelines"), true}}, false,
-        {{QStringLiteral("output"), QStringLiteral("1920x1080")}, {QStringLiteral("renderScale"), QStringLiteral("1.0")}, {QStringLiteral("log"), QStringLiteral("info")}});
-    qunsetenv("VICTORY_BVH_BUILDER");
-    QVERIFY(!changed.contains(QStringLiteral("VICTORY_BVH_BUILDER")));
-    QVERIFY(!changed.contains(QStringLiteral("VICTORY_AMBIENT")));
-    QCOMPARE(changed.value(QStringLiteral("VICTORY_PIPELINE_BOOK")), QStringLiteral("1"));
-    // safe mode is play.ps1 -Safe: its two switches off, and the three newer paths at their off values
-    QCOMPARE(changed.value(QStringLiteral("VICTORY_UNDER_WIDE")), QStringLiteral("0"));
-    QCOMPARE(changed.value(QStringLiteral("VICTORY_LAND_ECHO")), QStringLiteral("0"));
-    QCOMPARE(changed.value(QStringLiteral("VICTORY_THIN")), QStringLiteral("0"));
-    QCOMPARE(changed.value(QStringLiteral("VICTORY_JOIN_PARTS")), QStringLiteral("1"));
-    QCOMPARE(changed.value(QStringLiteral("VICTORY_UPLOAD_AHEAD")), QStringLiteral("0"));
-    // its Resolution list is these two together: 1080p native
-    QCOMPARE(changed.value(QStringLiteral("VICTORY_OUTPUT")), QStringLiteral("1920x1080"));
-    QCOMPARE(changed.value(QStringLiteral("VICTORY_RENDER_SCALE")), QStringLiteral("1.0"));
-    QCOMPARE(changed.value(QStringLiteral("VICTORY_LOG")), QStringLiteral("info"));
-    // nothing an AMD switch sets is an argument
-    QCOMPARE(amd->runArguments(amdTokens, {{QStringLiteral("safeMode"), true}}, {{QStringLiteral("output"), QStringLiteral("1920x1080")}}),
-             RunnerSpec::expand(amd->launchArgs, amdTokens));
-    for (const RunnerSpec::Setting& setting : amd->settings) {
-        QCOMPARE(setting.values.first(), QString());
-        QCOMPARE(setting.labels.size(), setting.values.size());
-        QVERIFY(!setting.variable.isEmpty() && !setting.description.isEmpty());
-    }
-
-    const RunnerSpec* nv = Runners::find(QStringLiteral("whiplash-nvidia"));
-    const auto nvTokens = nv->tokens(QStringLiteral("C:/g"), gameExe, QStringLiteral("T"), QStringLiteral("anaconda"), 0);
-    // every NVIDIA switch is an argument both ways, since play keeps none of the environment's
-    for (const RunnerSpec::Option& o : nv->options) {
-        QVERIFY2(o.environment.isEmpty(), qPrintable(o.key));
-        QCOMPARE(o.arguments.size(), 2);
-        QCOMPARE(o.offArguments.size(), 2);
-        QCOMPARE(o.arguments.first(), QStringLiteral("--set"));
-        QCOMPARE(o.arguments.last().section(QLatin1Char('='), 0, 0), o.offArguments.last().section(QLatin1Char('='), 0, 0));
-    }
-    for (const RunnerSpec::Setting& setting : nv->settings) {
-        QVERIFY2(setting.variable.isEmpty(), qPrintable(setting.key));
-        QCOMPARE(setting.arguments.first(), QStringLiteral("--set"));
-        QCOMPARE(setting.values.first(), QString());
-        QCOMPARE(setting.labels.size(), setting.values.size());
-    }
-    const auto at = [](const QStringList& args, const QString& name) {
-        QString value = QStringLiteral("(absent)");
-        for (int i = 0; i + 1 < args.size(); ++i) {
-            if (args[i] == QLatin1String("--set") && args[i + 1].startsWith(name + QLatin1Char('=')))
-                value = args[i + 1].mid(name.size() + 1);
-        }
-        return value;
-    };
-    // the defaults are its F1 menu's first values
-    const QStringList plain = nv->runArguments(nvTokens, {}, {});
-    QCOMPARE(plain.mid(0, 2), (QStringList{QStringLiteral("play"), QDir::toNativeSeparators(gameExe)}));
-    QCOMPARE(at(plain, QStringLiteral("VICTORY_FULLSCREEN")), QString());
-    QCOMPARE(at(plain, QStringLiteral("VICTORY_BVH_BUILDER")), QString());
-    QCOMPARE(at(plain, QStringLiteral("VICTORY_AMBIENT_SPECULAR")), QStringLiteral("1"));
-    QCOMPARE(at(plain, QStringLiteral("VICTORY_WATER_LIGHT")), QString());
-    QCOMPARE(at(plain, QStringLiteral("VICTORY_LEAVE_OUT")), QStringLiteral("02384a60fda6f2d0,731a39171b568298"));
-    QCOMPARE(at(plain, QStringLiteral("VICTORY_FPS_LINE")), QStringLiteral("1"));
-    QCOMPARE(at(plain, QStringLiteral("VICTORY_FRAME_INTERVAL_US")), QStringLiteral("(absent)")); // Default: the F1 menu's limit
-    const QStringList chosen = nv->runArguments(nvTokens, {{QStringLiteral("fullscreen"), true}, {QStringLiteral("water"), false}, {QStringLiteral("fpsCounter"), false}},
-                                                {{QStringLiteral("fps"), QStringLiteral("16667")}, {QStringLiteral("ambient"), QStringLiteral("0")},
-                                                 {QStringLiteral("dlssPreset"), QStringLiteral("not one it declares")}});
-    QCOMPARE(at(chosen, QStringLiteral("VICTORY_FULLSCREEN")), QStringLiteral("1"));
-    QCOMPARE(at(chosen, QStringLiteral("VICTORY_WATER_LIGHT")), QStringLiteral("0"));
-    QCOMPARE(at(chosen, QStringLiteral("VICTORY_FPS_LINE")), QStringLiteral("0"));
-    QCOMPARE(at(chosen, QStringLiteral("VICTORY_FRAME_INTERVAL_US")), QStringLiteral("16667"));
-    QCOMPARE(at(chosen, QStringLiteral("VICTORY_AMBIENT")), QStringLiteral("0"));
-    QCOMPARE(at(chosen, QStringLiteral("VICTORY_DLSS_PRESET")), QStringLiteral("(absent)"));
-    // its pre-cache keeps its own arguments: no switch reaches a shaders or warm step
-    QCOMPARE(RunnerSpec::expand(nv->precache.last().args, nvTokens), (QStringList{QStringLiteral("warm"), QStringLiteral("--used")}));
-}
-
-// The Direct3D 12 runtime Windows 10 does not have: the gate that refuses to start a runner until the
-// file its program needs is beside it. The OS is faked here, as the screenshot lever does.
-void TestRunners::runnerRuntimeOnWindows10()
-{
-    const RunnerSpec* m = Runners::find(QStringLiteral("mandy"));
-    const RunnerSpec* lite = Runners::find(QStringLiteral("victory-lite"));
-    QVERIFY(m && lite);
-    QCOMPARE(m->runtimeFile, QStringLiteral("D3D12/D3D12Core.dll"));
-    QVERIFY(!m->runtimeHint.isEmpty());
-    QCOMPARE(lite->runtimeFile, QStringLiteral("D3D12/D3D12Core.dll"));
-    QVERIFY(lite->runtimeHint.contains(QStringLiteral("1.620.2")));
-
-    qunsetenv("XSEMU_WINDOWS_BUILD");
-    QVERIFY(m->runtimeProblem().isEmpty()); // not Windows at all
-    qputenv("XSEMU_WINDOWS_BUILD", "22631");
-    QVERIFY(m->runtimeProblem().isEmpty()); // Windows 11: its own Direct3D 12 is new enough
-    qputenv("XSEMU_WINDOWS_BUILD", "19045");
-    const QString problem = m->runtimeProblem();
-    QVERIFY2(!problem.isEmpty(), "Windows 10 needs the file");
-    QVERIFY2(problem.contains(QDir::toNativeSeparators(QDir(m->installDir()).filePath(QStringLiteral("D3D12/D3D12Core.dll")))), qPrintable(problem));
-    QVERIFY2(problem.contains(QStringLiteral("Get-D3D12.cmd")), qPrintable(problem));
-    QVERIFY2(lite->runtimeProblem().contains(QStringLiteral("D3D12Core.dll")), qPrintable(lite->runtimeProblem()));
-
-    // the file where the program looks for it ends the refusal
-    const QString dir = QDir(lite->installDir()).filePath(QStringLiteral("D3D12"));
-    QVERIFY(QDir().mkpath(dir));
-    QFile dll(QDir(dir).filePath(QStringLiteral("D3D12Core.dll")));
-    QVERIFY(dll.open(QIODevice::WriteOnly));
-    dll.write("a stand-in, not Microsoft's file");
-    dll.close();
-    QVERIFY(lite->runtimeProblem().isEmpty());
-    QVERIFY(!m->runtimeProblem().isEmpty()); // Mandy's own folder still has none
-    const RunnerSpec* fh = Runners::find(QStringLiteral("foxhound"));
-    QVERIFY(fh);
-    QCOMPARE(fh->runtimeFile, QStringLiteral("D3D12/D3D12Core.dll"));
-    QVERIFY2(fh->runtimeProblem().contains(QStringLiteral("get-d3d12")), qPrintable(fh->runtimeProblem()));
-    const QString fhDir = QDir(fh->installDir()).filePath(QStringLiteral("D3D12"));
-    QVERIFY(QDir().mkpath(fhDir));
-    QFile fhDll(QDir(fhDir).filePath(QStringLiteral("D3D12Core.dll")));
-    QVERIFY(fhDll.open(QIODevice::WriteOnly));
-    fhDll.write("a stand-in, not Microsoft's file");
-    fhDll.close();
-    QVERIFY(fh->runtimeProblem().isEmpty());
-    qunsetenv("XSEMU_WINDOWS_BUILD");
-    QDir(QDir(lite->dataDir())).removeRecursively();
-    QDir(QDir(fh->dataDir())).removeRecursively();
-}
-
-// Which GPUs can draw the world at all with the VIctory forks: mesh shaders and shader model 6.6.
-void TestRunners::meshShaderFamilies()
-{
-    QVERIFY(Runners::gpuRunsMeshShaders(Runners::kVendorNvidia, QStringLiteral("NVIDIA GeForce GTX 1650")));
-    QVERIFY(Runners::gpuRunsMeshShaders(Runners::kVendorNvidia, QStringLiteral("NVIDIA GeForce RTX 3060")));
-    QVERIFY(Runners::gpuRunsMeshShaders(Runners::kVendorNvidia, QStringLiteral("NVIDIA GeForce RTX 5090")));
-    QVERIFY(!Runners::gpuRunsMeshShaders(Runners::kVendorNvidia, QStringLiteral("NVIDIA GeForce GTX 1080")));
-    QVERIFY(!Runners::gpuRunsMeshShaders(Runners::kVendorNvidia, QStringLiteral("NVIDIA GeForce GTX 970")));
-    QVERIFY(!Runners::gpuRunsMeshShaders(Runners::kVendorNvidia, QStringLiteral("NVIDIA Quadro P4000")));
-    QVERIFY(Runners::gpuRunsMeshShaders(Runners::kVendorAmd, QStringLiteral("AMD Radeon RX 6600")));
-    QVERIFY(Runners::gpuRunsMeshShaders(Runners::kVendorAmd, QStringLiteral("AMD Radeon RX 7900 XTX")));
-    QVERIFY(!Runners::gpuRunsMeshShaders(Runners::kVendorAmd, QStringLiteral("AMD Radeon RX 580")));
-    QVERIFY(!Runners::gpuRunsMeshShaders(Runners::kVendorAmd, QStringLiteral("AMD Radeon RX Vega 64")));
-    QVERIFY(!Runners::gpuRunsMeshShaders(Runners::kVendorAmd, QStringLiteral("AMD Radeon RX 5700 XT")));
-    QVERIFY(Runners::gpuRunsMeshShaders(Runners::kVendorIntel, QStringLiteral("Intel Arc A770")));
-    QVERIFY(!Runners::gpuRunsMeshShaders(Runners::kVendorIntel, QStringLiteral("Intel Iris Xe Graphics")));
-    QVERIFY(!Runners::gpuRunsMeshShaders(Runners::kVendorIntel, QStringLiteral("Intel UHD Graphics 770")));
-    QVERIFY(!Runners::gpuRunsMeshShaders(Runners::kVendorNvidia, QString()));
-
-    // and through the recommendation: the low-VRAM window never offers it to a card that cannot draw
-    auto all = [](const QString&) { return true; };
-    const auto rec = [&all](quint32 vendor, const QString& name, int vramGb) {
-        return Runners::recommend(vendor, name, quint64(vramGb) * kGb, 16 * kGb, all).runnerId;
-    };
-    QCOMPARE(rec(Runners::kVendorNvidia, QStringLiteral("NVIDIA GeForce GTX 1650"), 4), QStringLiteral("victory-lite"));
-    QCOMPARE(rec(Runners::kVendorAmd, QStringLiteral("AMD Radeon RX 6600"), 6), QStringLiteral("victory-lite"));
-    QCOMPARE(rec(Runners::kVendorIntel, QStringLiteral("Intel Arc A770"), 6), QStringLiteral("victory-lite"));
-    QCOMPARE(rec(Runners::kVendorNvidia, QStringLiteral("NVIDIA GeForce GTX 1080"), 4), QStringLiteral("victory-nvidia"));
-    QCOMPARE(rec(Runners::kVendorAmd, QStringLiteral("AMD Radeon RX 580"), 4), QStringLiteral("victory-dexnom"));
-    QCOMPARE(rec(Runners::kVendorAmd, QStringLiteral("AMD Radeon RX Vega 64"), 4), QStringLiteral("victory-dexnom"));
-    QCOMPARE(rec(Runners::kVendorIntel, QStringLiteral("Intel Iris Xe Graphics"), 6), QStringLiteral("xsemu"));
 }
 
 // The bundled XSEmu Core is the launcher's own emulator, built from core/: it ships beside the
@@ -847,74 +313,6 @@ void TestRunners::bundledCoreContract()
     qunsetenv("VICTORY_CONFIG");
     qunsetenv("VICTORY_KEYS");
 
-    // a game runs with the Core the launcher carries: here that is the legacy Core (no core/XSEmuCore.exe
-    // beside this test binary), which is what a bundle that has not been updated to the new Core has too
-    QVERIFY(!QFileInfo::exists(core->bundledProgram()));
-    QCOMPARE(QString::fromLatin1(Runners::defaultRunnerId()), QString::fromLatin1(Runners::XSEmuLegacy));
-}
-
-void TestRunners::portWatchLaunchContracts()
-{
-    const QString path = QStringLiteral("C:/Games/My Dump/game_scarlett_master.exe");
-    for (const auto& [id, verb, executable, precaches] :
-         {std::tuple{"victory-nvidia", "play", "victory.exe", true}, std::tuple{"xvalkyrie", "exec", "xvboot.exe", false},
-          std::tuple{"openscarlett", "run", "openscarlett.exe", false}}) {
-        const RunnerSpec* spec = Runners::find(QLatin1String(id));
-        QVERIFY(spec);
-        QCOMPARE(spec->executable, QLatin1String(executable));
-        QCOMPARE(spec->supportsPrecache(), precaches);
-        QCOMPARE(spec->install, RunnerSpec::Install::ReleaseAsset);
-        const auto tokens = spec->tokens({}, path, {}, QStringLiteral("lockhart"), 0);
-        QStringList args{QLatin1String(verb), QDir::toNativeSeparators(path)};
-        if (precaches) {
-            args << QStringLiteral("--series-s");
-            QCOMPARE(spec->precache.size(), 1);
-            QCOMPARE(spec->precache.first().args, QStringList{QStringLiteral("warm")});
-            QCOMPARE(spec->assetName, spec->executable);
-        }
-        QCOMPARE(RunnerSpec::expand(spec->launchArgs, tokens), args);
-    }
-}
-
-void TestRunners::recommendation()
-{
-    auto all = [](const QString&) { return true; };
-    const QString core = QString::fromLatin1(Runners::defaultRunnerId());
-    auto none = [core](const QString& id) { return id == core; };
-    const auto vram = [](int gigabytes) { return quint64(gigabytes) * kGb; };
-    QCOMPARE(Runners::recommend(Runners::kVendorAmd, QStringLiteral("Radeon RX 7900 XTX"), vram(24), 64 * kGb, all).runnerId, QStringLiteral("victory-7900xtx"));
-    QCOMPARE(Runners::recommend(Runners::kVendorAmd, QStringLiteral("Radeon RX 7800 XT"), vram(16), 32 * kGb, all).runnerId, QStringLiteral("victory-dexnom"));
-    const auto nv = Runners::recommend(Runners::kVendorNvidia, QStringLiteral("NVIDIA GPU (sample)"), vram(12), 32 * kGb, all);
-    QCOMPARE(nv.runnerId, QStringLiteral("victory-nvidia"));
-    QVERIFY(nv.reason.contains(QStringLiteral("VIctory-NVIDIA is tuned for NVIDIA RTX")));
-    QVERIFY(nv.reason.contains(QStringLiteral("NVIDIA GPU (sample)")));
-    auto withoutVictoryNvidia = [](const QString& id) { return id != QLatin1String("victory-nvidia"); };
-    QCOMPARE(Runners::recommend(Runners::kVendorNvidia, {}, vram(12), 32 * kGb, withoutVictoryNvidia).runnerId, QStringLiteral("kelvaroq"));
-    QCOMPARE(Runners::recommend(Runners::kVendorNvidia, {}, vram(12), 32 * kGb, none).runnerId, core);
-    QCOMPARE(Runners::recommend(Runners::kVendorIntel, QStringLiteral("Arc A770"), vram(8), 32 * kGb, all).runnerId, core);
-    QCOMPARE(Runners::recommend(0, {}, 0, 32 * kGb, all).runnerId, QStringLiteral("xsemu"));
-    const auto blocked = Runners::recommend(Runners::kVendorAmd, QStringLiteral("Radeon"), vram(16), 64 * kGb, none);
-    QCOMPARE(blocked.runnerId, QStringLiteral("xsemu"));
-    QVERIFY(blocked.reason.contains(QStringLiteral("AMD")));
-
-    // A GPU with little VRAM is picked by that, not by its vendor: VIctory-LITE declares a 2-6 GB
-    // VRAM window and 16 GB of RAM, so it wins over every vendor fork inside it, and nowhere else.
-    const auto low = Runners::recommend(Runners::kVendorNvidia, QStringLiteral("GeForce GTX 1650"), vram(4), 16 * kGb, all);
-    QCOMPARE(low.runnerId, QStringLiteral("victory-lite"));
-    QVERIFY(low.reason.contains(QStringLiteral("Recommended for low-VRAM GPUs")));
-    QVERIFY(low.reason.contains(QStringLiteral("GeForce GTX 1650")));
-    QVERIFY(low.reason.contains(QStringLiteral("4 GB")));
-    QVERIFY(low.reason.contains(QStringLiteral("VIctory-LITE is tuned for a 4 GB VRAM, 16 GB RAM PC")));
-    QVERIFY(low.reason.contains(QStringLiteral("needs hardware mesh shaders")));
-    QCOMPARE(Runners::recommend(Runners::kVendorAmd, QStringLiteral("Radeon RX 6600"), vram(6), 16 * kGb, all).runnerId, QStringLiteral("victory-lite"));
-    // outside the window (more VRAM, less RAM, a card too small to run the title, none reported) the
-    // vendor's own fork applies, and a runner that is not installable is not recommended
-    QCOMPARE(Runners::recommend(Runners::kVendorNvidia, QStringLiteral("GeForce RTX 3060"), vram(8), 16 * kGb, all).runnerId, QStringLiteral("victory-nvidia"));
-    QCOMPARE(Runners::recommend(Runners::kVendorNvidia, QStringLiteral("GeForce GTX 1650"), vram(4), 8 * kGb, all).runnerId, QStringLiteral("victory-nvidia"));
-    QCOMPARE(Runners::recommend(Runners::kVendorNvidia, QStringLiteral("UHD Graphics 770"), vram(1), 32 * kGb, all).runnerId, QStringLiteral("victory-nvidia"));
-    QCOMPARE(Runners::recommend(Runners::kVendorNvidia, QStringLiteral("GeForce GTX 1650"), 0, 16 * kGb, all).runnerId, QStringLiteral("victory-nvidia"));
-    auto withoutLite = [](const QString& id) { return id != QLatin1String("victory-lite"); };
-    QCOMPARE(Runners::recommend(Runners::kVendorAmd, QStringLiteral("Radeon RX 6500 XT"), vram(4), 16 * kGb, withoutLite).runnerId, QStringLiteral("victory-dexnom"));
 }
 
 void TestRunners::parsers_data()
@@ -926,23 +324,18 @@ void TestRunners::parsers_data()
     QTest::newRow("git") << "git" << "Receiving objects:  45% (450/1000), 1.2 MiB" << qint64(450) << qint64(1000);
     QTest::newRow("cargo bar") << "cargo" << "    Building [=====>      ] 120/300: serde" << qint64(120) << qint64(300);
     QTest::newRow("cargo step") << "cargo" << "   Compiling serde v1.0.200" << qint64(-1) << qint64(-1);
-    QTest::newRow("kelvaroq check") << "kelvaroq" << "precompile-check 812\r" << qint64(0) << qint64(812);
-    QTest::newRow("kelvaroq step") << "kelvaroq" << "precompile 120 812 2" << qint64(120) << qint64(812);
     QTest::newRow("victory shaders") << "victory-shaders" << "4000 shaders in the cache, 12 s" << qint64(4000) << qint64(-1);
     QTest::newRow("victory shaders done") << "victory-shaders" << "41906 shaders in the cache, 3 do not translate, 95 s" << qint64(41906) << qint64(41906);
     QTest::newRow("victory warm header") << "victory-warm" << "9000 pipelines known, 7000 made before (last run), 4 bad; 1996 to make, 16 processes" << qint64(0) << qint64(1996);
     QTest::newRow("victory warm tick") << "victory-warm" << "500 of 1996, 40 s" << qint64(500) << qint64(1996);
-    QTest::newRow("dexnom tick") << "victory-dexnom" << "   12 s  2000 shaders" << qint64(2000) << qint64(-1);
-    QTest::newRow("dexnom summary") << "victory-dexnom" << "warm         4210 translated, 3 refused; 812 compute pipelines, 0 refused; 0 omitted by ray-tracing mode; 7 s"
+    QTest::newRow("warm-jobs tick") << "victory-warm-jobs" << "   12 s  2000 shaders" << qint64(2000) << qint64(-1);
+    QTest::newRow("warm-jobs summary") << "victory-warm-jobs" << "warm         4210 translated, 3 refused; 812 compute pipelines, 0 refused; 0 omitted by ray-tracing mode; 7 s"
                                     << qint64(4210) << qint64(4210);
     // cool_fox, lines as apps/victory/src/translate.rs and warm.rs print them at f4b48ad
-    QTest::newRow("coolfox shaders") << "coolfox-shaders" << "4000 shaders in the cache, 12 s" << qint64(4000) << qint64(-1);
-    QTest::newRow("coolfox shaders done") << "coolfox-shaders" << "25985 shaders in the cache, 12 do not translate, 340 s" << qint64(25985) << qint64(25985);
-    QTest::newRow("coolfox cause") << "coolfox-shaders" << "     12  wave64 lane intrinsic  (e.g. 00ff13a2c4b5d6e7)" << qint64(-1) << qint64(-1);
-    QTest::newRow("coolfox warm header") << "victory-warm" << "84012 pipelines known, 0 made before (3f9a0c11d2e4b5a6), 0 bad; 2104 to make, 21 processes" << qint64(0) << qint64(2104);
-    QTest::newRow("coolfox warm tick") << "victory-warm" << "1000 of 2104, 61 s" << qint64(1000) << qint64(2104);
-    QTest::newRow("coolfox warm failed") << "victory-warm" << "pipeline 17 00ff13a2c4b5d6e7aa: the compiler ended the process" << qint64(-1) << qint64(-1);
-    QTest::newRow("coolfox warm made") << "victory-warm"
+    QTest::newRow("victory warm used header") << "victory-warm" << "84012 pipelines known, 0 made before (3f9a0c11d2e4b5a6), 0 bad; 2104 to make, 21 processes" << qint64(0) << qint64(2104);
+    QTest::newRow("victory warm used tick") << "victory-warm" << "1000 of 2104, 61 s" << qint64(1000) << qint64(2104);
+    QTest::newRow("victory warm used failed") << "victory-warm" << "pipeline 17 00ff13a2c4b5d6e7aa: the compiler ended the process" << qint64(-1) << qint64(-1);
+    QTest::newRow("victory warm used made") << "victory-warm"
                                        << "2101 made in 133 s (2 have no host pipeline, 1 ended their process); ms each: median 9.1, p90 30.2, p99 120.0, most 900, sum 40 s"
                                        << qint64(2101) << qint64(-1);
     QTest::newRow("generic") << "other" << "step 3/9" << qint64(3) << qint64(9);
@@ -958,12 +351,6 @@ void TestRunners::parsers()
     QVERIFY(u.has_value());
     QCOMPARE(u->done, done);
     QCOMPARE(u->total, total);
-    QVERIFY(!ProgressParsers::parse(QStringLiteral("kelvaroq"), QStringLiteral("presenting to a window")).has_value());
-    // cool_fox gives no total while it translates: the bar stays indeterminate, with an estimate
-    QCOMPARE(ProgressParsers::parse(QStringLiteral("coolfox-shaders"), QStringLiteral("4000 shaders in the cache, 12 s"))->estimate, 25985);
-    QCOMPARE(ProgressParsers::parse(QStringLiteral("coolfox-shaders"), QStringLiteral("25985 shaders in the cache, 12 do not translate, 340 s"))->estimate, -1);
-    QCOMPARE(ProgressParsers::parse(QStringLiteral("coolfox-shaders"), QStringLiteral("     12  wave64 lane intrinsic  (e.g. 00ff13a2c4b5d6e7)"))->detail,
-             QStringLiteral("12 do not translate: wave64 lane intrinsic"));
     QCOMPARE(ProgressParsers::parse(QStringLiteral("victory-warm"), QStringLiteral("2101 made in 133 s (2 have no host pipeline, 1 ended their process); ms each: median 9.1, p90 30.2, p99 120.0, most 900, sum 40 s"))->failed, 3);
 }
 
@@ -1093,7 +480,7 @@ void TestRunners::rejectsDownloadWriteFailure()
     QCOMPARE(payload.write("fixture"), 7);
     payload.close();
 
-    RunnerSpec spec = *Runners::find(QStringLiteral("kelvaroq"));
+    RunnerSpec spec = *Runners::find(QStringLiteral("fake-release"));
     spec.id = QStringLiteral("write-failure-fixture");
     spec.assetName = QStringLiteral("write-failure.zip");
     spec.assetUrl = QUrl::fromLocalFile(asset).toString();
@@ -1118,13 +505,13 @@ void TestRunners::installsReleaseAsset()
     if (!QFileInfo::exists(m_zip))
         QSKIP("no zip tool on this machine");
     RunnerManager m;
-    const QString id = QStringLiteral("kelvaroq");
+    const QString id = QStringLiteral("fake-release");
     QCOMPARE(m.status(id).state, RunnerManager::State::NotInstalled);
     QSignalSpy done(&m, &RunnerManager::installFinished);
     QString error;
     QVERIFY2(m.install(id, &error), qPrintable(error));
     QCOMPARE(m.status(id).state, RunnerManager::State::Installing);
-    QVERIFY(!m.install(QStringLiteral("victory-7900xtx"), &error)); // one install at a time
+    QVERIFY(!m.install(QStringLiteral("fake-release-b"), &error)); // one install at a time
     QVERIFY(done.wait(30000));
     QVERIFY2(done.first().at(1).toBool(), qPrintable(done.first().at(2).toString()));
     const RunnerManager::Status s = m.status(id);
@@ -1157,7 +544,7 @@ void TestRunners::cancellingLeavesNoFailure()
     if (!QFileInfo::exists(m_zip))
         QSKIP("no zip tool on this machine");
     RunnerManager m;
-    const QString id = QStringLiteral("kelvaroq");
+    const QString id = QStringLiteral("fake-release");
     const QDir dir(Paths::runnerDir(id));
     QCOMPARE(m.status(id).state, RunnerManager::State::NotInstalled);
     for (int round = 0; round < 2; ++round) {
@@ -1196,8 +583,8 @@ void TestRunners::cancellingLeavesNoFailure()
 void TestRunners::aFailedDownloadIsRetried()
 {
     // a source that is not there: every attempt fails, and the last one fails the install
-    RunnerSpec spec = *Runners::find(QStringLiteral("kelvaroq"));
-    spec.id = QStringLiteral("kelvaroq-retried");
+    RunnerSpec spec = *Runners::find(QStringLiteral("fake-release"));
+    spec.id = QStringLiteral("fake-release-retried");
     spec.assetUrl = QUrl::fromLocalFile(m_dir.filePath(QStringLiteral("missing.zip"))).toString();
     RunnerInstall install(spec);
     QSignalSpy finished(&install, &RunnerInstall::finished);
@@ -1218,7 +605,7 @@ void TestRunners::rejectsWrongHash()
     if (!QFileInfo::exists(m_zip))
         QSKIP("no zip tool on this machine");
     RunnerManager m;
-    const QString id = QStringLiteral("victory-7900xtx");
+    const QString id = QStringLiteral("fake-release-b");
     QSignalSpy done(&m, &RunnerManager::installFinished);
     QVERIFY(m.install(id));
     QVERIFY(done.wait(30000));
@@ -1245,7 +632,7 @@ void TestRunners::buildsFromSource()
     if (!m_haveGit)
         QSKIP("git is not installed");
     RunnerManager m;
-    const QString id = QStringLiteral("victory-dexnom");
+    const QString id = QStringLiteral("fake-source");
     QSignalSpy done(&m, &RunnerManager::installFinished);
     QVERIFY(m.install(id));
     QVERIFY(done.wait(60000));
@@ -1260,6 +647,9 @@ void TestRunners::buildsFromSource()
 RunnerSpec TestRunners::archiveRunner(const QString& id, const QString& sha256) const
 {
     RunnerSpec spec = *Runners::find(id);
+    spec.install = RunnerSpec::Install::BuildFromSource;
+    spec.assetName = QFileInfo(m_sourceZip).fileName();
+    spec.commit.clear();
     spec.assetUrl = QUrl::fromLocalFile(m_sourceZip).toString();
     spec.assetSha256 = sha256;
     spec.toolchains.clear();
@@ -1274,7 +664,7 @@ void TestRunners::buildsFromSourceArchive()
 {
     if (!QFileInfo::exists(m_sourceZip))
         QSKIP("no zip tool on this machine");
-    const RunnerSpec spec = archiveRunner(QStringLiteral("whiplash-amd"), sha256(m_sourceZip));
+    const RunnerSpec spec = archiveRunner(QStringLiteral("fake-archive"), sha256(m_sourceZip));
     // a file a previous build left in the source folder does not survive the next unpack
     QVERIFY(QDir().mkpath(spec.checkoutDir()));
     QFile stale(QDir(spec.checkoutDir()).filePath(QStringLiteral("stale.rs")));
@@ -1302,7 +692,7 @@ void TestRunners::refusesSourceArchiveWithWrongHash()
 {
     if (!QFileInfo::exists(m_sourceZip))
         QSKIP("no zip tool on this machine");
-    const RunnerSpec spec = archiveRunner(QStringLiteral("whiplash-nvidia"), QString(64, QLatin1Char('b')));
+    const RunnerSpec spec = archiveRunner(QStringLiteral("fake-archive-b"), QString(64, QLatin1Char('b')));
     RunnerInstall install(spec);
     QSignalSpy done(&install, &RunnerInstall::finished);
     install.start();
@@ -1327,7 +717,7 @@ void TestRunners::fetchFallsBackAndChecksIds()
     if (!m_haveGit)
         QSKIP("git is not installed");
     resetLocations();
-    const QString id = QStringLiteral("coolfox");
+    const QString id = QStringLiteral("fake-mirrors");
     const RunnerSpec* spec = Runners::find(id);
     QCOMPARE(spec->fetchUrls().size(), 3);
     RunnerManager m;
@@ -1352,7 +742,7 @@ void TestRunners::fetchFallsBackAndChecksIds()
 
     // the pinned commit with a tree other than the pinned one is refused at every source
     RunnerSpec wrongTree = *spec;
-    wrongTree.id = QStringLiteral("coolfox-wrong-tree");
+    wrongTree.id = QStringLiteral("fake-mirrors-wrong-tree");
     wrongTree.tree = QString(40, QLatin1Char('e'));
     RunnerInstall install(wrongTree);
     QSignalSpy finished(&install, &RunnerInstall::finished);
@@ -1360,7 +750,7 @@ void TestRunners::fetchFallsBackAndChecksIds()
     QVERIFY(finished.wait(60000));
     QVERIFY(!finished.first().at(0).toBool());
     const QString why = finished.first().at(1).toString();
-    QVERIFY2(why.startsWith(QStringLiteral("No source had cool_fox (codec_d) %1").arg(m_commit.left(7))), qPrintable(why));
+    QVERIFY2(why.startsWith(QStringLiteral("No source had fake-mirrors %1").arg(m_commit.left(7))), qPrintable(why));
     QVERIFY2(why.contains(QStringLiteral("has tree %1, not %2").arg(m_tree, wrongTree.tree)), qPrintable(why));
     QVERIFY(!QFileInfo::exists(wrongTree.installDir()));
 }
@@ -1412,7 +802,7 @@ void TestRunners::locationPersistsAcrossRestarts()
     QTemporaryDir dir;
     const QString ini = dir.filePath(QStringLiteral("settings.ini"));
     const QString elsewhere = dir.filePath(QStringLiteral("D/Games"));
-    const QString id = QStringLiteral("victory-7900xtx");
+    const QString id = QStringLiteral("fake-release-b");
     {
         AppSettings settings(ini);
         RunnerManager m;
@@ -1451,7 +841,7 @@ void TestRunners::moveKeepsTheInstall()
     QTemporaryDir dir;
     const QString ini = dir.filePath(QStringLiteral("settings.ini"));
     const QString elsewhere = dir.filePath(QStringLiteral("E/runners"));
-    const QString id = QStringLiteral("victory-dexnom");
+    const QString id = QStringLiteral("fake-source");
     const RunnerSpec* spec = Runners::find(id);
     {
         AppSettings settings(ini);
@@ -1509,8 +899,8 @@ void TestRunners::moveKeepsTheInstall()
 void TestRunners::moveCopiesAcrossDrives()
 {
     QTemporaryDir dir;
-    const QString from = dir.filePath(QStringLiteral("C/runners/victory-dexnom"));
-    const QString to = dir.filePath(QStringLiteral("D/runners/victory-dexnom"));
+    const QString from = dir.filePath(QStringLiteral("C/runners/fake-source"));
+    const QString to = dir.filePath(QStringLiteral("D/runners/fake-source"));
     QVERIFY(QDir().mkpath(from + QStringLiteral("/bin")));
     QVERIFY(QDir().mkpath(from + QStringLiteral("/t/x86_64-pc-windows-msvc/release")));
     QVERIFY(QDir().mkpath(from + QStringLiteral("/t/release/incremental"))); // empty folders come along too
@@ -1552,7 +942,7 @@ void TestRunners::rebuildThere()
     AppSettings settings(dir.filePath(QStringLiteral("settings.ini")));
     RunnerManager m;
     m.setSettings(&settings);
-    const QString id = QStringLiteral("victory-dexnom");
+    const QString id = QStringLiteral("fake-source");
     ensureBuilt(m, id);
     const QString oldDir = Runners::find(id)->dataDir();
     const QString elsewhere = dir.filePath(QStringLiteral("F"));
@@ -1579,7 +969,7 @@ void TestRunners::closingDuringARebuildKeepsTheOldLocation()
         QSKIP("git is not installed");
     QTemporaryDir dir;
     AppSettings settings(dir.filePath(QStringLiteral("settings.ini")));
-    const QString id = QStringLiteral("victory-dexnom");
+    const QString id = QStringLiteral("fake-source");
     const QString elsewhere = dir.filePath(QStringLiteral("I"));
     {
         RunnerManager m;
@@ -1608,7 +998,7 @@ void TestRunners::closingAfterTheSettingsAreGoneHasNothingToRollBack()
     if (!m_haveGit)
         QSKIP("git is not installed");
     QTemporaryDir dir;
-    const QString id = QStringLiteral("victory-dexnom");
+    const QString id = QStringLiteral("fake-source");
     const QString elsewhere = dir.filePath(QStringLiteral("I"));
     auto* settings = new AppSettings(dir.filePath(QStringLiteral("settings.ini")));
     auto* manager = new RunnerManager;
@@ -1627,7 +1017,7 @@ void TestRunners::refusesWhileBusy()
     AppSettings settings(dir.filePath(QStringLiteral("settings.ini")));
     RunnerManager m;
     m.setSettings(&settings);
-    const QString id = QStringLiteral("victory-dexnom");
+    const QString id = QStringLiteral("fake-source");
     const QString elsewhere = dir.filePath(QStringLiteral("G"));
 
     // a game or a pre-cache running with it (EmulatorController, WarmupController through Services)
@@ -1635,8 +1025,8 @@ void TestRunners::refusesWhileBusy()
     QString error;
     QVERIFY(!m.relocate(id, elsewhere, RunnerManager::Relocation::Move, &error));
     QCOMPARE(error, QStringLiteral("VIctory (DexNom) is running Signal Garden; stop the game first."));
-    QVERIFY(m.relocate(QStringLiteral("kelvaroq"), elsewhere, RunnerManager::Relocation::Move, &error)); // another runner is free
-    QVERIFY(m.relocate(QStringLiteral("kelvaroq"), Paths::runnersDir(), RunnerManager::Relocation::Move, &error));
+    QVERIFY(m.relocate(QStringLiteral("fake-release"), elsewhere, RunnerManager::Relocation::Move, &error)); // another runner is free
+    QVERIFY(m.relocate(QStringLiteral("fake-release"), Paths::runnersDir(), RunnerManager::Relocation::Move, &error));
     m.setInUseCheck({});
 
     // installing or building
@@ -1689,7 +1079,7 @@ void TestRunners::runnersFolderKeepsInstalledRunners()
         m.setSettings(&settings);
         QCOMPARE(Paths::runnersDir(), QDir::cleanPath(a));
         // one installed runner in A
-        const RunnerSpec* k = Runners::find(QStringLiteral("kelvaroq"));
+        const RunnerSpec* k = Runners::find(QStringLiteral("fake-release"));
         QVERIFY(QDir().mkpath(QDir(k->installDir()).filePath(QStringLiteral("native"))));
         QFile exe(QDir(k->installDir()).filePath(k->executable));
         QVERIFY(exe.open(QIODevice::WriteOnly));
@@ -1706,7 +1096,7 @@ void TestRunners::runnersFolderKeepsInstalledRunners()
         QCOMPARE(Paths::runnersDir(), QDir::cleanPath(b));
         QCOMPARE(m.status(k->id).state, RunnerManager::State::Installed); // it stayed in A
         QCOMPARE(k->dataDir(), QDir(a).filePath(k->id));
-        QCOMPARE(Runners::find(QStringLiteral("victory-dexnom"))->dataDir(), QDir(b).filePath(QStringLiteral("victory-dexnom")));
+        QCOMPARE(Runners::find(QStringLiteral("fake-source"))->dataDir(), QDir(b).filePath(QStringLiteral("fake-source")));
     }
     resetLocations();
     {
@@ -1714,8 +1104,8 @@ void TestRunners::runnersFolderKeepsInstalledRunners()
         RunnerManager m;
         m.setSettings(&settings);
         QCOMPARE(Paths::runnersDir(), QDir::cleanPath(b));
-        QCOMPARE(m.status(QStringLiteral("kelvaroq")).state, RunnerManager::State::Installed);
-        QCOMPARE(Runners::find(QStringLiteral("kelvaroq"))->dataDir(), QDir(a).filePath(QStringLiteral("kelvaroq")));
+        QCOMPARE(m.status(QStringLiteral("fake-release")).state, RunnerManager::State::Installed);
+        QCOMPARE(Runners::find(QStringLiteral("fake-release"))->dataDir(), QDir(a).filePath(QStringLiteral("fake-release")));
         QVERIFY(m.setRunnersFolder({}));
         QCOMPARE(Paths::runnersDir(), Paths::defaultRunnersDir());
         QVERIFY(settings.runnersFolder().isEmpty());
@@ -1765,7 +1155,7 @@ void TestRunners::uninstallDeletesOffTheUiThread()
     if (!m_haveGit)
         QSKIP("git is not installed");
     RunnerManager m;
-    const QString id = QStringLiteral("victory-dexnom");
+    const QString id = QStringLiteral("fake-source");
     ensureBuilt(m, id);
     const QString dir = Runners::find(id)->dataDir();
     QVERIFY(QFileInfo::exists(QDir(dir).filePath(QStringLiteral("t"))));
@@ -1790,7 +1180,7 @@ void TestRunners::uninstallDeletesOffTheUiThread()
 void TestRunners::uninstallRefusedWhileInUse()
 {
     RunnerManager m;
-    const QString id = QStringLiteral("kelvaroq");
+    const QString id = QStringLiteral("fake-release");
     const RunnerSpec* k = Runners::find(id);
     QVERIFY(QDir().mkpath(QDir(k->installDir()).filePath(QStringLiteral("native"))));
     QFile exe(QDir(k->installDir()).filePath(k->executable));

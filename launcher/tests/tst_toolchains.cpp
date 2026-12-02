@@ -47,7 +47,7 @@ ToolCheck check(const QString& tool, ToolCheck::State state)
 
 QList<RunnerTools> mandatoryVictory()
 {
-    return {RunnerTools{QStringLiteral("mandy"), QStringLiteral("Mandy"), {QStringLiteral("git"), QStringLiteral("msvc"), QStringLiteral("rust")}},
+    return {RunnerTools{QStringLiteral("fake-mandy"), QStringLiteral("Mandy"), {QStringLiteral("git"), QStringLiteral("msvc"), QStringLiteral("rust")}},
             RunnerTools{QStringLiteral("victory-nvidia"), QStringLiteral("VIctory"), {QStringLiteral("git"), QStringLiteral("msvc"), QStringLiteral("rust")}}};
 }
 
@@ -92,7 +92,7 @@ void TestToolchains::msvcMissingBlocksWhenTheLauncherCannotInstallIt()
                                           check(QStringLiteral("git"), ToolCheck::State::Ready)});
     const ToolchainNotice n = noticeFor(r, mandatoryVictory());
     QVERIFY2(n.text.contains(QStringLiteral("can't be built on this PC")), qPrintable(n.text));
-    QVERIFY2(n.blockedIds.contains(QStringLiteral("mandy")), qPrintable(n.blockedIds.join(QLatin1Char(','))));
+    QVERIFY2(n.blockedIds.contains(QStringLiteral("fake-mandy")), qPrintable(n.blockedIds.join(QLatin1Char(','))));
     QVERIFY(n.blockedIds.contains(QStringLiteral("victory-nvidia")));
     QVERIFY2(n.text.contains(QStringLiteral("Check again")), qPrintable(n.text));
     // the page's link list names the page that fixes it
@@ -125,7 +125,7 @@ void TestToolchains::aSdklessCppInstallBlocksAndAsksForTheSdk()
     QVERIFY2(n.text.contains(QStringLiteral("Install the Windows SDK")), qPrintable(n.text));
     QVERIFY2(!n.text.contains(QStringLiteral("winget")), qPrintable(n.text));
     QVERIFY2(!n.text.contains(QStringLiteral("Install the Visual Studio C++ build tools")), qPrintable(n.text));
-    QVERIFY(n.blockedIds.contains(QStringLiteral("mandy")));
+    QVERIFY(n.blockedIds.contains(QStringLiteral("fake-mandy")));
 }
 
 void TestToolchains::cmakeBlocksItsOwnRunners()
@@ -215,14 +215,6 @@ void TestToolchains::buildFailuresAreExplained()
 
 void TestToolchains::runnerRequirementsComeFromItsBuild()
 {
-    // Mandy: a cargo build with the pinned toolchains the specs declare
-    const RunnerSpec* mandy = Runners::find(QStringLiteral("mandy"));
-    QVERIFY(mandy);
-    const QStringList tools = mandy->requiredTools();
-    QVERIFY(tools.contains(QStringLiteral("rust")));
-    QVERIFY(tools.contains(QStringLiteral("msvc")));
-    QVERIFY(tools.contains(QStringLiteral("git")));
-    QVERIFY(!tools.contains(QStringLiteral("cmake")));
     // a runner that builds with CMake and Ninja declares both through its steps
     RunnerSpec custom;
     custom.buildSteps = {{QStringLiteral("cmake"), QStringLiteral("-G"), QStringLiteral("Ninja"), QStringLiteral("..")}};

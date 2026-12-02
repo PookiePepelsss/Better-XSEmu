@@ -32,10 +32,15 @@ impl PreparedImage {
     /// File name for the patched copy, unique per original build (and per
     /// set of title-code patches).
     pub fn file_name(&self) -> String {
+        // The preparing code's own tag too: with it the name pins the bytes, so a copy already
+        // there under it is used without reading it back (`windows::load`), and a build that
+        // prepares differently writes a copy of its own.
+        static LOGIC: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+        let logic = LOGIC.get_or_init(|| blake3::hash(include_bytes!("prepare.rs")).to_hex()[..8].to_owned());
         match &self.patched {
-            None => format!("victory-image-{}.dll", &self.original_hash.to_hex()[..16]),
+            None => format!("victory-image-{}-v{logic}.dll", &self.original_hash.to_hex()[..16]),
             Some(p) => format!(
-                "victory-image-{}-p{}.dll",
+                "victory-image-{}-v{logic}-p{}.dll",
                 &self.original_hash.to_hex()[..16],
                 &p.to_hex()[..8]
             ),

@@ -443,12 +443,7 @@ pub extern "system" fn XMemVirtualAlloc(
     // without the 64 KiB page bits: not `placeholder` above, though the host
     // makes a placeholder of it all the same.)
     if !at.is_null() && constrained && kind & MEM_COMMIT == 0 && flags & ADDRESS_32BIT != 0 {
-        let mut low = LOW_RESERVATIONS.lock().unwrap_or_else(|e| e.into_inner());
-        // a range Windows hands out again was freed: its old entry (another size) goes, or
-        // `arrange` took the stale one first and the list grew with every reservation
-        let (start, end) = (at as usize, at as usize + size);
-        low.retain(|&(a, len)| a + len <= start || end <= a);
-        low.push((start, size));
+        LOW_RESERVATIONS.lock().unwrap_or_else(|e| e.into_inner()).push((at as usize, size));
     }
     note_protection(asked, kind, flags, at as usize, size);
     at
