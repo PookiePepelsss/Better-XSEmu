@@ -44,6 +44,8 @@ protected:
     void paintEvent(QPaintEvent*) override;
     void enterEvent(QEnterEvent*) override;
     void leaveEvent(QEvent*) override;
+    void focusInEvent(QFocusEvent*) override;
+    void focusOutEvent(QFocusEvent*) override;
     void mouseMoveEvent(QMouseEvent*) override;
     void mouseReleaseEvent(QMouseEvent*) override;
     void mouseDoubleClickEvent(QMouseEvent*) override;
@@ -68,6 +70,7 @@ private:
     QString m_reason;
     bool m_selected = false;
     bool m_hover = false;
+    bool m_keyFocus = false; // keyboard focus only: a click shows no ring
     bool m_hoverPlay = false;
     Tween* m_hoverT;
     Tween* m_playT;

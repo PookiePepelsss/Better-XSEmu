@@ -61,6 +61,8 @@ pub(crate) struct Shader {
     /// The first 8 bytes of its BLAKE3, as logged.
     pub(crate) hash: String,
     container: Vec<u8>,
+    /// The container's whole BLAKE3, made once (the pipeline book writes it for every new key).
+    full: OnceLock<[u8; 32]>,
     /// Its part in the stand-in for the indirect light.
     #[cfg(windows)]
     pub(crate) ambient: Option<crate::ambient::Role>,
@@ -109,6 +111,11 @@ pub(crate) fn kept() -> [u64; 7] {
     ]
 }
 
+/// The shared container whose whole BLAKE3 is `hash`, if one was made already.
+fn shader_by_hash(hash: &[u8; 32]) -> Option<Arc<Shader>> {
+    SHADERS.lock().unwrap_or_else(|e| e.into_inner()).as_ref()?.get(hash).cloned()
+}
+
 /// The shared container for `bytes`.
 fn shader(stage: &'static str, bytes: &[u8]) -> Arc<Shader> {
     let full = blake3::hash(bytes);
@@ -123,6 +130,7 @@ fn shader(stage: &'static str, bytes: &[u8]) -> Arc<Shader> {
                 stage,
                 hash: full.to_hex()[..16].to_owned(),
                 container: bytes.to_vec(),
+                full: OnceLock::from(*full.as_bytes()),
                 #[cfg(windows)]
                 ambient: (stage == "compute").then(|| crate::ambient::role(bytes)).flatten(),
                 #[cfg(windows)]
@@ -163,6 +171,11 @@ pub(crate) struct Translated {
 
 #[cfg(windows)]
 impl Shader {
+    /// The container's whole BLAKE3 (the pool's key for it).
+    pub(crate) fn full_hash(&self) -> [u8; 32] {
+        *self.full.get_or_init(|| *blake3::hash(&self.container).as_bytes())
+    }
+
     /// The translation, made on first use; a shader that does not
     /// translate is logged once.
     pub(crate) fn translated(&self) -> Option<&Translated> {
@@ -232,6 +245,7 @@ impl Shader {
                     stage: self.stage,
                     hash: format!("{}-mask", self.hash),
                     container: self.container.clone(),
+                    full: self.full.clone(),
                     ambient: None,
                     mirror: self.mirror,
                     translated: OnceLock::new(),

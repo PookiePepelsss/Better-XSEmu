@@ -587,7 +587,9 @@ fn merged(a: PadState, b: PadState) -> PadState {
 /// until the pad was off again. It also keeps a pad the host lists twice (its
 /// own slot and a remapper's) from being two players.
 fn one_pad() -> bool {
-    std::env::var_os("VICTORY_ONE_PAD").is_none_or(|v| v != "0")
+    // read once: a launch switch, asked on every input poll
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("VICTORY_ONE_PAD").is_none_or(|v| v != "0"))
 }
 
 #[repr(C)]
@@ -2667,19 +2669,23 @@ mod host {
             // `VICTORY_GAMEPAD_LOG=1`: say which path answered each slot, once per slot, so a pad
             // that does not work can be told apart from a pad that is not there. GameInput's own
             // XInput says 1167 for every slot when the system one does not see the pad at all.
-            if std::env::var_os("VICTORY_GAMEPAD_LOG").is_some_and(|v| v == "1") {
+            static LOG: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+            if *LOG.get_or_init(|| std::env::var_os("VICTORY_GAMEPAD_LOG").is_some_and(|v| v == "1")) {
                 use std::sync::atomic::{AtomicU8, Ordering};
                 static SAID: AtomicU8 = AtomicU8::new(0);
                 if SAID.load(Ordering::Relaxed) & (1 << slot) == 0 {
-                    let system = unsafe { XInputGetState(slot as u32, &mut state) };
+                    // its own state: the shim's answer in `state` is this poll's sample
+                    let mut probe = XINPUT_STATE::default();
+                    let system = unsafe { XInputGetState(slot as u32, &mut probe) };
                     SAID.fetch_or(1 << slot, Ordering::Relaxed);
                     if through_shim || system == 0 {
+                        let pad = if through_shim { &state.Gamepad } else { &probe.Gamepad };
                         tracing::info!(
                             slot,
                             through = if through_shim { "Microsoft GameInput's XInput" } else { "the system XInput" },
-                            buttons = format_args!("{:#x}", state.Gamepad.wButtons),
-                            left_x = state.Gamepad.sThumbLX,
-                            right_x = state.Gamepad.sThumbRX,
+                            buttons = format_args!("{:#x}", pad.wButtons),
+                            left_x = pad.sThumbLX,
+                            right_x = pad.sThumbRX,
                             "VICTORY_GAMEPAD_LOG: a pad answered this slot"
                         );
                     } else {

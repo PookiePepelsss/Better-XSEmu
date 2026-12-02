@@ -5,6 +5,7 @@
 
 #include <QButtonGroup>
 #include <QEvent>
+#include <QFocusEvent>
 #include <QFile>
 #include <QPainter>
 #include <QPropertyAnimation>
@@ -70,6 +71,20 @@ void NavItem::leaveEvent(QEvent* e)
     QAbstractButton::leaveEvent(e);
 }
 
+void NavItem::focusInEvent(QFocusEvent* e)
+{
+    // a ring only for Tab: focus the window hands out on its own (opening, a page shown) drew one
+    // on a row nobody had picked
+    m_keyFocus = e->reason() == Qt::TabFocusReason || e->reason() == Qt::BacktabFocusReason;
+    QAbstractButton::focusInEvent(e);
+}
+
+void NavItem::focusOutEvent(QFocusEvent* e)
+{
+    m_keyFocus = false;
+    QAbstractButton::focusOutEvent(e);
+}
+
 void NavItem::checkStateSet()
 {
     QAbstractButton::checkStateSet();
@@ -95,11 +110,6 @@ void NavItem::paintEvent(QPaintEvent*)
         p.setPen(Qt::NoPen);
         p.setBrush(Theme::withAlpha(c.hover, hover));
         p.drawRoundedRect(r, Metrics::RadiusLg, Metrics::RadiusLg);
-    }
-    if (hasFocus() && !isChecked()) {
-        p.setPen(QPen(Theme::withAlpha(c.accent, 0.7), 1));
-        p.setBrush(Qt::NoBrush);
-        p.drawRoundedRect(r.adjusted(0.5, 0.5, -0.5, -0.5), Metrics::RadiusLg, Metrics::RadiusLg);
     }
     const QColor rest = Motion::mix(c.text2, c.text, 0.55);
     const QColor fg = Motion::mix(Motion::mix(rest, c.text, m_hover->value() * 0.6), Theme::instance().isDark() ? QColor(Qt::white) : c.text, on);

@@ -1140,7 +1140,9 @@ pub(crate) fn save(now: bool) {
     };
     // Through `used`: a process that asked for none yet (`victory shaders`)
     // must not write the earlier runs' list over with nothing.
-    let used: Vec<String> = used().iter().flatten().cloned().collect();
+    let mut used: Vec<String> = used().iter().flatten().cloned().collect();
+    // a set: sorted, so the same set writes the same file
+    used.sort_unstable();
     store_waiting(library);
     let library_written = if bytes > 0 { replace_library(&shared, &tmp) } else { Ok(()) };
     if bytes > 0 && library_written.is_ok() {
@@ -1385,6 +1387,10 @@ pub(super) fn write_atomically(path: &std::path::Path, bytes: &[u8]) -> std::io:
     static WRITING: Mutex<()> = Mutex::new(());
     static NEXT: AtomicU64 = AtomicU64::new(0);
     let _guard = WRITING.lock().unwrap_or_else(|e| e.into_inner());
+    // unchanged: no write (a save rewrote the small lists every time; same size first, then bytes)
+    if std::fs::metadata(path).is_ok_and(|m| m.len() == bytes.len() as u64) && std::fs::read(path).is_ok_and(|old| old == bytes) {
+        return Ok(());
+    }
     let n = NEXT.fetch_add(1, Ordering::Relaxed);
     let mut name = path.file_name().unwrap_or_default().to_os_string();
     name.push(format!(".tmp-{}-{n}", std::process::id()));
@@ -1773,6 +1779,21 @@ mod tests {
             pattern(page * 4096, &mut expected);
             assert!(bytes == &expected[..], "page {page} of the replaced library no longer reads as the old file");
         }
+    }
+
+    #[test]
+    fn write_atomically_leaves_an_unchanged_file_alone() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("list.txt");
+        write_atomically(&path, b"ab").unwrap();
+        // a read-only file cannot be renamed over: only a skipped write succeeds
+        let mut perms = std::fs::metadata(&path).unwrap().permissions();
+        perms.set_readonly(true);
+        std::fs::set_permissions(&path, perms.clone()).unwrap();
+        write_atomically(&path, b"ab").unwrap();
+        assert!(write_atomically(&path, b"ac").is_err() || std::fs::read(&path).unwrap() == b"ac");
+        perms.set_readonly(false);
+        std::fs::set_permissions(&path, perms).unwrap();
     }
 
     #[test]

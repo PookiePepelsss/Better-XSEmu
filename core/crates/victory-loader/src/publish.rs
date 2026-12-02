@@ -14,7 +14,10 @@ static NEXT_STAGING: AtomicU64 = AtomicU64::new(0);
 /// Writes `bytes` to `path` unless it is already there, using a staging file
 /// unique to this process and call.
 pub fn write_if_changed(path: &Path, bytes: &[u8]) -> std::io::Result<()> {
-    if std::fs::read(path).is_ok_and(|existing| existing == bytes) {
+    // the size first: a file of another size is not read in full (the title's image, every start)
+    if std::fs::metadata(path).is_ok_and(|m| m.len() == bytes.len() as u64)
+        && std::fs::read(path).is_ok_and(|existing| existing == bytes)
+    {
         return Ok(());
     }
     let name = path

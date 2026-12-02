@@ -442,6 +442,7 @@ pub extern "C" fn curl_multi_add_handle(m: *mut Multi, e: *mut Easy) -> MultiCod
         return CURLM_ADDED_ALREADY;
     }
     m.handles.push((e, false));
+    wake();
     CURLM_OK
 }
 pub extern "C" fn curl_multi_remove_handle(m: *mut Multi, e: *mut Easy) -> MultiCode {
@@ -488,10 +489,26 @@ pub extern "C" fn curl_multi_info_read(m: *mut Multi, left: *mut c_int) -> *mut 
         None => std::ptr::null_mut(),
     }
 }
-/// Nothing is ever in flight: no descriptor is ready, at once.
-pub extern "C" fn curl_multi_wait(m: *mut Multi, _fds: Ptr, _n: c_uint, _timeout_ms: c_int, ready: *mut c_int) -> MultiCode {
-    if m.is_null() {
+/// Bumped by `curl_multi_wakeup` and `curl_multi_add_handle`: ends a wait early.
+static WAKES: std::sync::Mutex<u64> = std::sync::Mutex::new(0);
+static WOKEN: std::sync::Condvar = std::sync::Condvar::new();
+fn wake() {
+    *WAKES.lock().unwrap_or_else(|e| e.into_inner()) += 1;
+    WOKEN.notify_all();
+}
+
+/// Nothing is ever in flight: no descriptor is ready. With nothing to report the
+/// call sleeps up to the title's timeout, as curl's does (returning at once made
+/// a worker loop around it spin a whole core); a wakeup or a new handle ends it.
+pub extern "C" fn curl_multi_wait(m: *mut Multi, _fds: Ptr, _n: c_uint, timeout_ms: c_int, ready: *mut c_int) -> MultiCode {
+    let Some(multi) = multi(m) else {
         return CURLM_BAD_HANDLE;
+    };
+    let idle = multi.messages.is_empty() && multi.handles.iter().all(|(_, done)| *done);
+    if idle && timeout_ms > 0 {
+        let wakes = WAKES.lock().unwrap_or_else(|e| e.into_inner());
+        let seen = *wakes;
+        let _ = WOKEN.wait_timeout_while(wakes, std::time::Duration::from_millis(timeout_ms as u64), |w| *w == seen);
     }
     if !ready.is_null() {
         // SAFETY: the title's out parameter.
@@ -503,7 +520,11 @@ pub extern "C" fn curl_multi_poll(m: *mut Multi, fds: Ptr, n: c_uint, timeout_ms
     curl_multi_wait(m, fds, n, timeout_ms, ready)
 }
 pub extern "C" fn curl_multi_wakeup(m: *mut Multi) -> MultiCode {
-    if m.is_null() { CURLM_BAD_HANDLE } else { CURLM_OK }
+    if m.is_null() {
+        return CURLM_BAD_HANDLE;
+    }
+    wake();
+    CURLM_OK
 }
 pub extern "C" fn curl_multi_setopt(m: *mut Multi, _option: c_int, _value: usize) -> MultiCode {
     if m.is_null() { CURLM_BAD_HANDLE } else { CURLM_OK }
@@ -881,6 +902,21 @@ mod tests {
     }
 
     #[test]
+    fn a_wakeup_ends_an_idle_poll() {
+        let m = curl_multi_init() as usize;
+        let waker = std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+            curl_multi_wakeup(m as *mut Multi)
+        });
+        let began = std::time::Instant::now();
+        let mut ready = 9;
+        assert_eq!(curl_multi_poll(m as *mut Multi, std::ptr::null(), 0, 20_000, &mut ready), CURLM_OK);
+        assert!(began.elapsed() < std::time::Duration::from_secs(10));
+        assert_eq!(waker.join().unwrap(), CURLM_OK);
+        assert_eq!(curl_multi_cleanup(m as *mut Multi), CURLM_OK);
+    }
+
+    #[test]
     fn multi_handles_report_each_transfer_done() {
         let m = curl_multi_init();
         let (a, b) = (curl_easy_init(), curl_easy_init());
@@ -904,7 +940,9 @@ mod tests {
         }
         assert_eq!((seen, left), (vec![a, b], 0));
         let mut ready = 9;
-        assert_eq!(curl_multi_poll(m, std::ptr::null(), 0, 1000, &mut ready), CURLM_OK);
+        let began = std::time::Instant::now();
+        assert_eq!(curl_multi_poll(m, std::ptr::null(), 0, 30, &mut ready), CURLM_OK);
+        assert!(began.elapsed() >= std::time::Duration::from_millis(25), "idle: sleeps its timeout");
         assert_eq!(ready, 0);
         assert_eq!(curl_multi_perform(m, &mut running), CURLM_OK, "nothing new");
         assert!(curl_multi_info_read(m, &mut left).is_null());

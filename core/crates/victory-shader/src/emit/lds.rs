@@ -196,7 +196,8 @@ fn lds_write_only_ok() -> bool {
     if let Some(enabled) = TEST_LDS_WRITE_ONLY_OK.get() {
         return enabled;
     }
-    std::env::var_os("VICTORY_LDS_WRITE_ONLY_OK").is_some_and(|v| v == "1")
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("VICTORY_LDS_WRITE_ONLY_OK").is_some_and(|v| v == "1"))
 }
 
 /// Computes per-block `(meet_before, meet_before_exit)` barrier placements for LDS regions in a

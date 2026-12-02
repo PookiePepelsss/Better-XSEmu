@@ -530,11 +530,8 @@ RunnersPage::RunnersPage(Services& services, QWidget* parent)
     // how old the cached answers are, small and right-aligned above the cards
     auto* checked = new Label({}, Label::Style::Caption, Theme::Role::Text3);
     checked->setObjectName(QStringLiteral("runnerUpdateChecked"));
-    checked->setAlignment(Qt::AlignRight);
-    auto* checkedRow = new QHBoxLayout;
-    checkedRow->addStretch(1);
-    checkedRow->addWidget(checked, 0, Qt::AlignRight | Qt::AlignVCenter);
-    page.content->addLayout(checkedRow);
+    // (left, with the page's text: alone at the far right it read as a stray line)
+    page.content->addWidget(checked);
     // What a source build needs from this PC, said before anyone starts a download: one notice naming
     // each missing tool and the runners it blocks, the pages that fix it, and Check again.
     m_toolRow = new QWidget;
@@ -542,25 +539,26 @@ RunnersPage::RunnersPage(Services& services, QWidget* parent)
     auto* toolsBox = new QVBoxLayout(m_toolRow);
     toolsBox->setContentsMargins(0, 0, 0, 8);
     toolsBox->setSpacing(8);
-    auto* toolLine = new QHBoxLayout;
-    toolLine->setSpacing(12);
+    // the notice across the page, and under it what to do about it: Check again, then the links
     m_toolNote = new InfoNote({}, Theme::Tone::Warning, QStringLiteral("warning"));
     m_toolNote->setObjectName(QStringLiteral("toolchainNotice"));
-    toolLine->addWidget(m_toolNote, 1);
+    toolsBox->addWidget(m_toolNote);
+    auto* toolLine = new QHBoxLayout;
+    toolLine->setSpacing(12);
     m_toolCheck = new Button(QStringLiteral("Check again"), Button::Variant::Secondary, Button::Size::Small, QStringLiteral("refresh"));
     m_toolCheck->setObjectName(QStringLiteral("checkToolchains"));
     m_toolCheck->setToolTip(QStringLiteral("Asks this PC again whether the tools a source build needs are installed."));
     toolLine->addWidget(m_toolCheck, 0, Qt::AlignVCenter);
-    toolsBox->addLayout(toolLine);
     m_toolLinks = new QWidget;
     m_toolLinkRow = new FlowLayout(8, 6);
     m_toolLinks->setLayout(m_toolLinkRow);
-    toolsBox->addWidget(m_toolLinks);
+    toolLine->addWidget(m_toolLinks, 1, Qt::AlignVCenter);
+    toolsBox->addLayout(toolLine);
     m_toolRow->hide();
     page.content->addWidget(m_toolRow);
     connect(m_toolCheck, &Button::clicked, this, [this] {
         m_toolCheck->setEnabled(false);
-        m_toolCheck->setText(QStringLiteral("Checking…"));
+        m_toolCheck->setText(QStringLiteral("Checking"));
         m_s.toolchains.check(toolsNeeded());
     });
     connect(&m_s.toolchains, &Toolchains::changed, this, [this] {
@@ -612,7 +610,7 @@ RunnersPage::RunnersPage(Services& services, QWidget* parent)
             installed = installed || (!runner->shipsWithLauncher() && m_s.runners.hasInstall(runner->id));
         const bool checking = updates.checking();
         check->setEnabled(!checking && installed);
-        check->setText(checking ? QStringLiteral("Checking…") : QStringLiteral("Check for updates"));
+        check->setText(checking ? QStringLiteral("Checking") : QStringLiteral("Check for updates"));
         const QDateTime at = updates.checkedAt().toLocalTime();
         if (updates.failed()) {
             const QString ago = at.isValid() ? Format::ago(at) : QString();

@@ -555,7 +555,9 @@ fn resolve(file: &str, ask: Ask, title_dir: Option<&std::path::Path>) -> Found {
         return Found::Module(base as *mut c_void);
     }
     // DLLs the host has too are real host modules, whatever `--strict` says.
-    let host_dll = HostPolicy::default().allows(file);
+    // the default policy, made once: it is some thirty strings, and this runs on every lookup
+    static POLICY: std::sync::LazyLock<HostPolicy> = std::sync::LazyLock::new(HostPolicy::default);
+    let host_dll = POLICY.allows(file);
     if !host_dll && let Some(m) = registry().iter().find(|m| m.serves(file)) {
         if load {
             tracing::info!(dll = file, "loaded as a pseudo module");

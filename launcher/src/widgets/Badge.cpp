@@ -151,7 +151,9 @@ void Badge::paintEvent(QPaintEvent*)
         }
         return;
     }
-    p.setPen(m_kind == Kind::Pill ? strong : m_kind == Kind::Chip && m_pulse ? Theme::color(Theme::Role::Text) : Theme::color(Theme::Role::Text2));
+    // a neutral pill's words in the text colour: its tone colour (text-3) on the grey fill was hard to read
+    const QColor pillText = m_tone == Theme::Tone::Neutral ? Theme::color(Theme::Role::Text) : strong;
+    p.setPen(m_kind == Kind::Pill ? pillText : m_kind == Kind::Chip && m_pulse ? Theme::color(Theme::Role::Text) : Theme::color(Theme::Role::Text2));
     const QFontMetrics fm(p.font());
     p.drawText(QRect(x, 0, width() - x, height()), Qt::AlignVCenter | Qt::AlignLeft, fm.elidedText(m_text, Qt::ElideRight, width() - x));
 }

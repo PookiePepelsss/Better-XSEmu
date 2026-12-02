@@ -70,9 +70,11 @@ type Handle = *mut c_void;
 /// title looks up its own machine name, which is the PC's, so that one
 /// prints as `<pc>`.
 fn once(what: &'static str, destination: String) {
-    let own = ["COMPUTERNAME", "USERDOMAIN"]
+    // the PC's names, read once: blocked sends come here packet after packet
+    static OWN: std::sync::OnceLock<Vec<String>> = std::sync::OnceLock::new();
+    let own = OWN
+        .get_or_init(|| ["COMPUTERNAME", "USERDOMAIN"].iter().filter_map(|name| std::env::var(name).ok()).collect())
         .iter()
-        .filter_map(|name| std::env::var(name).ok())
         .any(|name| name.eq_ignore_ascii_case(&destination));
     let destination = if own { "<pc>".to_owned() } else { destination };
     static SEEN: Mutex<Vec<(&str, String)>> = Mutex::new(Vec::new());
@@ -151,6 +153,11 @@ fn shown(addr: Option<impl ToString>) -> String {
 
 /// True for a loopback `sockaddr`; otherwise logs it and sets
 /// `WSAENETUNREACH`. Other address families count as off the machine.
+/// A loopback destination: let through without asking the socket's kind (a system call a packet).
+fn loopback_to(addr: *const u8, len: i32) -> bool {
+    socket_addr(addr, len).is_some_and(|a| loopback(a.ip()))
+}
+
 fn reachable(what: &'static str, addr: *const u8, len: i32) -> bool {
     match socket_addr(addr, len) {
         Some(a) if loopback(a.ip()) => true,
@@ -459,7 +466,7 @@ pub extern "system" fn sendto(
     to: *const u8,
     to_len: i32,
 ) -> i32 {
-    if !to.is_null() && !stream(s) && !reachable("network datagram blocked", to, to_len) {
+    if !to.is_null() && !loopback_to(to, to_len) && !stream(s) && !reachable("network datagram blocked", to, to_len) {
         return SOCKET_ERROR;
     }
     host!("ws2_32.dll", "sendto": extern "system" fn(Socket, *const u8, i32, i32, *const u8, i32) -> i32)(
@@ -478,7 +485,7 @@ pub extern "system" fn WSASendTo(
     overlapped: *mut c_void,
     completion: *const c_void,
 ) -> i32 {
-    if !to.is_null() && !stream(s) && !reachable("network datagram blocked", to, to_len) {
+    if !to.is_null() && !loopback_to(to, to_len) && !stream(s) && !reachable("network datagram blocked", to, to_len) {
         return SOCKET_ERROR;
     }
     host!("ws2_32.dll", "WSASendTo": extern "system" fn(Socket, *const c_void, u32, *mut u32, u32, *const u8, i32, *mut c_void, *const c_void) -> i32)(

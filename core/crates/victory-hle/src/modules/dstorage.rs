@@ -207,7 +207,11 @@ extern "system" fn open_file(_: Factory, path: *const u16, iid: *const Guid, out
     if stream_log::on() {
         stream_log::line(format_args!("F\t{:x}\t{kept}", file as usize));
     }
-    WALLS_FILES.lock().unwrap_or_else(|e| e.into_inner()).push((file as usize, kept));
+    // only for its two readers (the walls trace, the stuck watch): off, every open took a global
+    // lock and kept a copy of its path for the whole run
+    if walls_trace() > 0 || stuck::on() {
+        WALLS_FILES.lock().unwrap_or_else(|e| e.into_inner()).push((file as usize, kept));
+    }
     put(out, file)
 }
 
@@ -2379,13 +2383,13 @@ impl Scratch {
         if let Some(bytes) = &spare {
             scratch_left(&KEPT, bytes.capacity() as u64);
         }
-        let mut bytes = if let Some(mut bytes) = spare {
-            bytes.clear();
+        let mut bytes = if let Some(bytes) = spare {
             bytes
         } else {
             // Room for the next larger request too.
             Vec::with_capacity(len.next_power_of_two().clamp(64 << 10, SPARE_MAX))
         };
+        bytes.clear();
         bytes.resize(len, 0);
         Scratch { bytes, keep: true }
     }

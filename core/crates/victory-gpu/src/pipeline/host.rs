@@ -1917,6 +1917,7 @@ mod tests {
             stage,
             hash: hash.to_owned(),
             container: hash.as_bytes().to_vec(),
+            full: std::sync::OnceLock::new(),
             ambient: None,
             translated,
             masked: false,

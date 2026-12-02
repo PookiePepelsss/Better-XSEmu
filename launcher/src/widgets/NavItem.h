@@ -25,6 +25,8 @@ protected:
     void paintEvent(QPaintEvent*) override;
     void enterEvent(QEnterEvent*) override;
     void leaveEvent(QEvent*) override;
+    void focusInEvent(QFocusEvent*) override;
+    void focusOutEvent(QFocusEvent*) override;
     void checkStateSet() override;
     void nextCheckState() override;
 
@@ -33,6 +35,7 @@ private:
     QString m_trailing;
     QString m_trailingIcon;
     Theme::Role m_trailingRole = Theme::Role::Text3;
+    bool m_keyFocus = false; // focus that came from the keyboard: the only kind that shows a ring
     int m_textPx = 14;
     Tween* m_hover;
     Tween* m_on;

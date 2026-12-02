@@ -5,6 +5,7 @@
 
 #include <QEnterEvent>
 #include <QKeyEvent>
+#include <QFocusEvent>
 #include <QMouseEvent>
 #include <QPainter>
 #include <QPainterPath>
@@ -101,6 +102,20 @@ void CoverTile::enterEvent(QEnterEvent* e)
     QWidget::enterEvent(e);
 }
 
+void CoverTile::focusInEvent(QFocusEvent* e)
+{
+    m_keyFocus = e->reason() == Qt::TabFocusReason || e->reason() == Qt::BacktabFocusReason;
+    QWidget::focusInEvent(e);
+    update();
+}
+
+void CoverTile::focusOutEvent(QFocusEvent* e)
+{
+    m_keyFocus = false;
+    QWidget::focusOutEvent(e);
+    update();
+}
+
 void CoverTile::leaveEvent(QEvent* e)
 {
     m_hover = false;
@@ -176,16 +191,11 @@ void CoverTile::paintEvent(QPaintEvent*)
         p.setFont(Theme::font(12));
         p.setPen(c.text3);
         p.drawText(QRectF(a.left(), cy + 15, a.width(), 16), Qt::AlignCenter, QStringLiteral("or drop a folder here"));
-        if (hasFocus()) {
-            p.setPen(QPen(c.accent, 1.5));
-            p.setBrush(Qt::NoBrush);
-            p.drawRoundedRect(a.adjusted(-2, -2, 2, 2), radius + 2, radius + 2);
-        }
         return;
     }
 
     const qreal sel = m_selT->value();
-    if (sel > 0.001 || hasFocus()) {
+    if (sel > 0.001) {
         QPainterPath outer;
         outer.addRoundedRect(a.adjusted(-4, -4, 4, 4), radius + 4, radius + 4);
         QPainterPath gap;

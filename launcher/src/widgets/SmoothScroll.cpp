@@ -50,7 +50,12 @@ protected:
         const int to = qBound(bar->minimum(), from + step, bar->maximum());
         if (to == bar->value() && !running)
             return true;
-        anim->stop();
+        // a notch during a glide moves its end, not a fresh start from full speed: restarting the
+        // ease on every notch made a fast spin a run of jerks
+        if (running) {
+            anim->setEndValue(to);
+            return true;
+        }
         anim->setStartValue(bar->value());
         anim->setEndValue(to);
         anim->start();

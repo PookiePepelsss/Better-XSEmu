@@ -139,7 +139,8 @@ pub fn run(jobs: Option<usize>, limit: Option<usize>, again: bool, used: bool, t
             (again || !done.contains(key)) && !bad.contains(key) && (!used || early.contains(key))
         })
         .collect();
-    all.sort_by_key(|&n| (!early.contains(keys[n].as_str()), &keys[n]));
+    // early first, then in the book's order: a process's share lies together, so its walk stops early
+    all.sort_by_key(|&n| (!early.contains(keys[n].as_str()), n));
     all.truncate(limit.unwrap_or(usize::MAX));
     let cores = std::thread::available_parallelism().map_or(4, |n| n.get());
     let jobs = jobs.unwrap_or(cores * 2 / 3).max(1);
@@ -400,7 +401,8 @@ pub fn into_library(jobs: Option<usize>) -> Result<()> {
             !bad.contains(key) && (early.contains(key) || slow.contains(key))
         })
         .collect();
-    all.sort_by_key(|&n| (!early.contains(keys[n].as_str()), &keys[n]));
+    // early first, then in the book's order: a process's share lies together, so its walk stops early
+    all.sort_by_key(|&n| (!early.contains(keys[n].as_str()), n));
     let threads = library_workers(jobs, all.len());
     println!("into the pipeline library: {} pipelines (loading and slow ones), {threads} threads", all.len());
     let began = Instant::now();

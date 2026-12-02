@@ -1319,7 +1319,9 @@ pub extern "system" fn ReadFile(
     let bounce =
         *BOUNCE.get_or_init(|| std::env::var_os("VICTORY_READ_BOUNCE").is_some_and(|v| v == "1"));
     let began = std::time::Instant::now();
-    let done = if bounce && len >= 0x10000 {
+    // only blocking reads bounce: an overlapped one must complete through the title's own
+    // OVERLAPPED (its event and its port), which a bounced read never signals
+    let done = if bounce && len >= 0x10000 && overlapped.is_null() {
         bounced_read(file, buffer, len, read, overlapped)
     } else {
         host!("kernel32.dll", "ReadFile": extern "system" fn(*mut c_void, *mut u8, u32, *mut u32, *mut c_void) -> i32)(

@@ -92,26 +92,36 @@ impl<'a> tracing_subscriber::fmt::MakeWriter<'a> for Queued {
 
 /// The writing thread: lines in the order they were handed over, to the
 /// console and the file; a note of lines dropped, when there were some.
-fn write_lines(lines: Receiver<(To, Vec<u8>)>, mut file: Option<std::fs::File>) {
+fn write_lines(lines: Receiver<(To, Vec<u8>)>, file: Option<std::fs::File>) {
     let mut console = std::io::stderr();
-    while let Ok((to, bytes)) = lines.recv() {
-        match to {
-            To::Console => {
-                let _ = console.write_all(&bytes);
-            }
-            To::File => {
-                if let Some(file) = file.as_mut() {
-                    let _ = file.write_all(&bytes);
+    // buffered, flushed whenever the queue runs dry: one write per burst, not one per line
+    let mut file = file.map(|f| std::io::BufWriter::with_capacity(64 << 10, f));
+    while let Ok(first) = lines.recv() {
+        let mut next = Some(first);
+        while let Some((to, bytes)) = next {
+            match to {
+                To::Console => {
+                    let _ = console.write_all(&bytes);
+                }
+                To::File => {
+                    if let Some(file) = file.as_mut() {
+                        let _ = file.write_all(&bytes);
+                    }
                 }
             }
-        }
-        let dropped = DROPPED.swap(0, Ordering::Relaxed);
-        if dropped > 0 {
-            let note = format!("[log] {dropped} lines dropped: the writing thread fell behind\n");
-            let _ = console.write_all(note.as_bytes());
-            if let Some(file) = file.as_mut() {
-                let _ = file.write_all(note.as_bytes());
+            let dropped = DROPPED.swap(0, Ordering::Relaxed);
+            if dropped > 0 {
+                let note = format!("[log] {dropped} lines dropped: the writing thread fell behind\n");
+                let _ = console.write_all(note.as_bytes());
+                if let Some(file) = file.as_mut() {
+                    let _ = file.write_all(note.as_bytes());
+                }
             }
+            next = lines.try_recv().ok();
+        }
+        // nothing more waiting: what was written reaches the file now
+        if let Some(file) = file.as_mut() {
+            let _ = file.flush();
         }
     }
 }

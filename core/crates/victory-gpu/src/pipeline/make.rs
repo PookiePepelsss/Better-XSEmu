@@ -745,12 +745,14 @@ fn giant_turn() -> GiantTurn {
     GiantTurn
 }
 
-/// Milliseconds asked of a switch, or `default`.
-fn switch_ms(name: &str, default: u64) -> u64 {
-    std::env::var(name)
-        .ok()
-        .and_then(|value| value.trim().parse::<u64>().ok())
-        .unwrap_or(default)
+/// Milliseconds asked of a switch, or `default`: read once per switch (several are asked on every
+/// pipeline decision, and each read took the environment lock and made a String).
+fn switch_ms(name: &'static str, default: u64) -> u64 {
+    static READ: std::sync::LazyLock<std::sync::Mutex<std::collections::HashMap<&'static str, u64>>> =
+        std::sync::LazyLock::new(Default::default);
+    *READ.lock().unwrap_or_else(|e| e.into_inner()).entry(name).or_insert_with(|| {
+        std::env::var(name).ok().and_then(|value| value.trim().parse::<u64>().ok()).unwrap_or(default)
+    })
 }
 
 /// Whether the title has presented a frame: before the first one it is
@@ -2488,6 +2490,7 @@ mod tests {
                 stage: "compute",
                 hash: hash.to_owned(),
                 container: Vec::new(),
+                full: std::sync::OnceLock::new(),
                 #[cfg(windows)]
                 ambient: None,
                 #[cfg(windows)]
@@ -2881,6 +2884,7 @@ mod tests {
                 stage,
                 hash: "1122334455667788".to_owned(),
                 container: name.to_vec(),
+                full: std::sync::OnceLock::new(),
                 ambient: None,
                 mirror: None,
                 translated: OnceLock::from(None),

@@ -270,6 +270,8 @@ pub extern "system" fn XDspSubmitCommand(
     let status = &mut *stream.status;
     let next = status.submitted.wrapping_add(1);
     // SAFETY: the status block is read by title code on other threads.
+    // the output is written before `completed` says so (volatile stores alone do not order it)
+    std::sync::atomic::fence(std::sync::atomic::Ordering::Release);
     unsafe {
         std::ptr::write_volatile(&mut status.submitted, next);
         std::ptr::write_volatile(&mut status.result, S_OK);

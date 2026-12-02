@@ -80,6 +80,9 @@ fn patch(code: &mut [u8], at: usize, thunks: usize) -> usize {
     let mut count = 0;
     let mut i = 0;
     while i + LOAD_LEN <= code.len() {
+        // to the next 0x65 (every other byte was a step of one): a search, not a loop a byte
+        let Some(skip) = code[i..code.len() - LOAD_LEN + 1].iter().position(|&b| b == 0x65) else { break };
+        i += skip;
         let c = &code[i..i + LOAD_LEN];
         let rex = c[1];
         let reg = usize::from((c[3] >> 3) & 7) | if rex & 4 != 0 { 8 } else { 0 };
@@ -174,6 +177,54 @@ pub(crate) fn near(base: usize, size: usize) -> Result<*mut u8> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// The byte-at-a-time scan `patch` was: the reference the search must match.
+    fn patch_by_bytes(code: &mut [u8], at: usize, thunks: usize) -> usize {
+        let mut count = 0;
+        let mut i = 0;
+        while i + LOAD_LEN <= code.len() {
+            let c = &code[i..i + LOAD_LEN];
+            let rex = c[1];
+            let reg = usize::from((c[3] >> 3) & 7) | if rex & 4 != 0 { 8 } else { 0 };
+            if c[0] == 0x65 && (rex == 0x48 || rex == 0x4C) && c[2] == 0x8B && c[3] & 0xC7 == 0x04 && c[4..] == [0x25, 0x58, 0, 0, 0] && reg != 4 {
+                let rel = (thunks + reg * THUNK_SIZE) as i64 - (at + i + 5) as i64;
+                code[i] = 0xE8;
+                code[i + 1..i + 5].copy_from_slice(&(rel as i32).to_le_bytes());
+                code[i + 5..i + 9].copy_from_slice(&[0x0F, 0x1F, 0x40, 0x00]);
+                count += 1;
+                i += LOAD_LEN;
+            } else {
+                i += 1;
+            }
+        }
+        count
+    }
+
+    #[test]
+    fn the_search_patches_what_the_byte_scan_did() {
+        let mut seed = 0x2545_F491_4F6C_DD1Du64;
+        let mut next = || {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed
+        };
+        for round in 0..300 {
+            let len = (next() % 600) as usize;
+            // few distinct bytes, so 0x65s and near misses are common
+            let mut code: Vec<u8> = (0..len).map(|_| [0x65, 0x48, 0x4C, 0x8B, 0x04, 0x25, 0x58, 0, 0x1C][next() as usize % 9]).collect();
+            for _ in 0..(next() % 6) {
+                if len >= LOAD_LEN {
+                    let at = next() as usize % (len - LOAD_LEN + 1);
+                    let reg = (next() % 8) as u8;
+                    code[at..at + LOAD_LEN].copy_from_slice(&[0x65, [0x48, 0x4C][round % 2], 0x8B, reg << 3 | 4, 0x25, 0x58, 0, 0, 0]);
+                }
+            }
+            let mut old = code.clone();
+            let (a, b) = (patch_by_bytes(&mut old, 0x1000, 0x9000), patch(&mut code, 0x1000, 0x9000));
+            assert_eq!((a, &old), (b, &code), "round {round}");
+        }
+    }
 
     /// Reads the thread's TLS array pointer the way title code does.
     fn tls_array() -> usize {

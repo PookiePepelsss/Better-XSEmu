@@ -113,17 +113,17 @@ void GameHero::paintEvent(QPaintEvent*)
         QPainter b(&m_backdrop);
         b.setRenderHint(QPainter::SmoothPixmapTransform);
         if (!m_banner.isNull()) {
-            const QRectF area(width() * 0.34, 0, width() * 0.66, height());
+            // the whole width: drawn on the right two thirds only, it left an empty band down the left
+            const QRectF area(0, 0, width(), height());
             const QSizeF s = QSizeF(m_banner.size()).scaled(area.size(), Qt::KeepAspectRatioByExpanding);
-            b.setClipRect(area);
             b.drawPixmap(QRectF(area.center().x() - s.width() / 2, area.center().y() - s.height() * 0.3, s.width(), s.height()), m_banner, QRectF(m_banner.rect()));
-            b.setCompositionMode(QPainter::CompositionMode_DestinationIn);
-            QLinearGradient in(area.topLeft(), area.topRight());
-            in.setColorAt(0, QColor(0, 0, 0, 0));
-            in.setColorAt(0.25, QColor(0, 0, 0, 0x40));
-            in.setColorAt(0.55, QColor(0, 0, 0, 0xE0));
-            in.setColorAt(1, QColor(0, 0, 0, 0xFF));
-            b.fillRect(area, in);
+            // a wash of the panel's colour behind the name on the left, gone by the middle
+            const QColor panel = Theme::instance().palette().surface;
+            QLinearGradient wash(area.topLeft(), area.topRight());
+            wash.setColorAt(0, Theme::withAlpha(panel, 0.82));
+            wash.setColorAt(0.3, Theme::withAlpha(panel, 0.55));
+            wash.setColorAt(0.6, Theme::withAlpha(panel, 0));
+            b.fillRect(area, wash);
         } else if (!m_art.isNull()) {
             const qreal w = qMin<qreal>(width() * 0.45, 360);
             Dither::paint(b, QRectF(width() - w, 0, w, height()), m_art, 0.6);

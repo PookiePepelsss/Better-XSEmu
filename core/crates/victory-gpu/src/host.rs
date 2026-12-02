@@ -11404,7 +11404,12 @@ impl HostList {
     /// Keeps `object` alive until the list is reset.
     pub(crate) fn keep(&self, object: &impl Interface) {
         if let Ok(object) = object.cast::<windows::core::IUnknown>() {
-            self.deferred().kept.push(object);
+            let kept = &mut self.deferred().kept;
+            // the same objects come back draw after draw (heaps set A, B, A, B): one reference
+            // each is enough, looked for among the last few only
+            if !kept.iter().rev().take(8).any(|k| k.as_raw() == object.as_raw()) {
+                kept.push(object);
+            }
         }
     }
 

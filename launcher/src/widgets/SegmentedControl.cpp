@@ -120,11 +120,6 @@ void SegmentedControl::paintEvent(QPaintEvent*)
         p.setPen(fg);
         p.drawText(r, Qt::AlignCenter, QFontMetrics(p.font()).elidedText(m_items[i], Qt::ElideRight, int(r.width()) - 8));
     }
-    if (hasFocus() && m_keyboardFocus) {
-        p.setPen(QPen(c.accent, 1));
-        p.setBrush(Qt::NoBrush);
-        p.drawRoundedRect(QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5), 7, 7);
-    }
 }
 
 void SegmentedControl::mouseMoveEvent(QMouseEvent* e)

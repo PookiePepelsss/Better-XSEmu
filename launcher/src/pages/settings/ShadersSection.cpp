@@ -161,7 +161,7 @@ QWidget* SettingsSections::shaders(Services& s)
             // deleting a large cache takes a while, so it runs off the UI thread
             confirm->setEnabled(false);
             cancel->setEnabled(false);
-            confirm->setText(QStringLiteral("Clearing…"));
+            confirm->setText(QStringLiteral("Clearing"));
             const QPointer<Dialog> dialog = d;
             const QPointer<ShaderCacheMonitor> monitor = &s.shaderCache;
             const QString dir = Paths::dxilCacheDir();

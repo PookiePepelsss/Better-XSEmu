@@ -1244,9 +1244,27 @@ impl Layout {
         };
         let run = 1u32 << (0..16).take_while(|&i| plain(i)).count();
         let tail_x = m.tail.map_or(0, |t| t.x);
+        let tail_y = m.tail.map_or(0, |t| t.y);
+        let [bw, bh, _] = self.block;
+        let log2 = self.alignment.trailing_zeros();
+        // The pattern's bits are parities, so an element's offset is its column's XOR its row's
+        // (`xor_offset_splits`): each column's part is made once a mip, each row's once a row,
+        // in place of the whole pattern for every element ([`Layout::xor_address`]).
+        let columns: Vec<(u64, u64)> = (0..m.width)
+            .map(|x| {
+                let x = x + tail_x;
+                (u64::from(x / bw) << log2, xor_offset(pattern, log2, x, 0, 0))
+            })
+            .collect();
         for z in 0..m.depth {
+            let (slice, _) = self.split(first + z);
             for y in 0..m.height {
                 let linear_row = z as usize * depth_pitch + y as usize * row_pitch;
+                let ty = y + tail_y;
+                let row_base = u64::from(slice) * self.slice_size
+                    + m.offset
+                    + ((u64::from(ty / bh) * u64::from(m.pitch / bw)) << log2);
+                let row_xor = xor_offset(pattern, log2, 0, ty, first + z);
                 let mut x = 0;
                 while x < m.width {
                     let len = if (x + tail_x).is_multiple_of(run) && x + run <= m.width {
@@ -1254,7 +1272,9 @@ impl Layout {
                     } else {
                         1
                     };
-                    let tiled = self.xor_address(pattern, m, x, y, first + z) as usize;
+                    let (block, column_xor) = columns[x as usize];
+                    let tiled = (row_base + block + (column_xor ^ row_xor)) as usize;
+                    debug_assert_eq!(tiled as u64, self.xor_address(pattern, m, x, y, first + z));
                     let at = linear_row + x as usize * n;
                     copy_run::<DETILE>(src, dst, tiled, at, len as usize * n);
                     x += len;
@@ -1530,6 +1550,34 @@ impl Texture {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// What `walk_xor` builds on: every address bit is a parity, so an offset is its column's XOR
+    /// its row and depth's, for any pattern and any coordinates.
+    #[test]
+    fn xor_offset_splits() {
+        let mut seed = 0x9E37_79B9_7F4A_7C15u64;
+        let mut next = || {
+            seed ^= seed << 13;
+            seed ^= seed >> 7;
+            seed ^= seed << 17;
+            seed
+        };
+        for _ in 0..200 {
+            let mut pattern: XorPattern = Default::default();
+            for bit in pattern.iter_mut() {
+                *bit = [next() as u16, next() as u16, next() as u16];
+            }
+            for bits in [8, 12, 16] {
+                for _ in 0..200 {
+                    let (x, y, z) = (next() as u32 & 0xFFFF, next() as u32 & 0xFFFF, next() as u32 & 0xFF);
+                    assert_eq!(
+                        xor_offset(&pattern, bits, x, y, z),
+                        xor_offset(&pattern, bits, x, 0, 0) ^ xor_offset(&pattern, bits, 0, y, z)
+                    );
+                }
+            }
+        }
+    }
 
     /// Every XOR mode, on both consoles: elements tiled by `tile` sit where
     /// `offset` says, and `detile` gives the rows back, for arrays, thick

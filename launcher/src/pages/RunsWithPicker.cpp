@@ -125,16 +125,18 @@ public:
 protected:
     void paintEvent(QPaintEvent*) override
     {
-        if (!m_chosen && !(m_hover && m_pickable))
+        // the hover eases in and out, as the rest of the launcher's rows do
+        const qreal h = m_pickable ? m_hoverT->value() : 0;
+        if (!m_chosen && h < 0.001)
             return;
         QPainter p(this);
         p.setRenderHint(QPainter::Antialiasing);
         p.setPen(Qt::NoPen);
-        p.setBrush(m_chosen ? Theme::color(Theme::Role::AccentSoft) : Theme::color(Theme::Role::Hover));
+        p.setBrush(m_chosen ? Theme::color(Theme::Role::AccentSoft) : Theme::withAlpha(Theme::color(Theme::Role::Hover), h));
         p.drawRoundedRect(QRectF(rect()), Metrics::RadiusLg, Metrics::RadiusLg);
     }
-    void enterEvent(QEnterEvent*) override { m_hover = true; update(); }
-    void leaveEvent(QEvent*) override { m_hover = false; update(); }
+    void enterEvent(QEnterEvent*) override { m_hoverT->to(1); }
+    void leaveEvent(QEvent*) override { m_hoverT->to(0); }
     void mouseReleaseEvent(QMouseEvent* e) override
     {
         if (e->button() == Qt::LeftButton && m_pickable && rect().contains(e->position().toPoint()))
@@ -144,7 +146,7 @@ protected:
 private:
     bool m_chosen;
     bool m_pickable = false;
-    bool m_hover = false;
+    Tween* m_hoverT = new Tween(this);
     std::function<void()> m_onPick;
 };
 

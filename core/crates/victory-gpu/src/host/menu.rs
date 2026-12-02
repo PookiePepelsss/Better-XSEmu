@@ -225,11 +225,12 @@ const ABOUT_SHADOW_LIFT: [&str; 3] = [
     "APPLIES LIVE AND SAVES WITHOUT RESTARTING.",
 ];
 
+/// Settings for one game only (`hidden`): its shader passes by hash, its vehicles and its movies.
+const GAME_ONLY: &[&str] = &["VICTORY_LEAVE_OUT", "VICTORY_VEHICLE_AUTO_CENTER", "VICTORY_MOVIE_GATE"];
+
 /// The first value of each is what the launcher starts with.
 #[rustfmt::skip]
 const ITEMS: &[Item] = &[
-    // At the top: what holds the frame rate back, and what helps (panel.rs, `Advisor`; F2).
-    Item { var: "VICTORY_ADVISOR", label: "WHAT LIMITS FPS (F2)", values: &[("0", "OFF"), ("1", "ON")], live: true },
     // The launcher's own choices.
     Item { var: "VICTORY_MENU_DLSS", label: "DLSS", values: &[("quality", "QUALITY"), ("balanced", "BALANCED"), ("performance", "PERFORMANCE"), ("ultraperformance", "ULTRA PERFORMANCE"), ("dlaa", "DLAA (NATIVE)"), ("off", "OFF")], live: false },
     Item { var: "VICTORY_MENU_FRAMEGEN", label: "FRAME GENERATION", values: &[("0", "OFF"), ("2", "2X"), ("3", "3X"), ("4", "4X"), ("5", "5X"), ("6", "6X (MOST)")], live: false },
@@ -963,7 +964,11 @@ impl Menu {
     /// Row `row` is left out: the picture row of the console not picked.
     fn hidden(&self, row: usize) -> bool {
         let series_s = self.value(CONSOLE) == "series-s";
-        ITEMS.get(row).is_some_and(|i| if series_s { i.var == X_RES } else { i.var == S_RES })
+        // one game's own settings show only while that game runs (its shaders have been seen)
+        let other_game = !crate::draw::defrag_game();
+        ITEMS.get(row).is_some_and(|i| {
+            (if series_s { i.var == X_RES } else { i.var == S_RES }) || (other_game && GAME_ONLY.contains(&i.var))
+        })
     }
 
     /// The rows shown, settings then actions.

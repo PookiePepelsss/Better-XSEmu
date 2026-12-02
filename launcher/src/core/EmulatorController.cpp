@@ -307,7 +307,18 @@ bool EmulatorController::startRunner(const RunnerSpec& spec, const Game& game, Q
     m_windowReady = spec.windowReadyLine.isEmpty();
     m_killTimer.setInterval(spec.stopGraceMs);
     setState(State::Booting);
-    p->startTree(program, spec.runArguments(tokens, choices, overrides));
+    QStringList args = spec.runArguments(tokens, choices, overrides);
+    // The Improved core reads keyboard and mouse from its own switch, not the xcl.toml the legacy core
+    // reads: the launcher's choice (this game's, else the Input page's, on by default) goes as one, or
+    // changing it in the launcher did nothing.
+    if (spec.id == QLatin1String(Runners::XSEmuCore)) {
+        QVariant kbm = overrides.value(QStringLiteral("keyboard_mouse"));
+        if (!kbm.isValid())
+            kbm = LaunchConfig::typed(QStringLiteral("keyboard_mouse"), m_settings.xclDefault(QStringLiteral("keyboard_mouse")));
+        const bool on = kbm.isValid() ? kbm.toBool() : true;
+        args << QStringLiteral("--set") << (on ? QStringLiteral("VICTORY_MNK=1") : QStringLiteral("VICTORY_MNK=0"));
+    }
+    p->startTree(program, args);
     m_windowTimer.start();
     m_memoryTimer.start();
     pollMemory();

@@ -206,11 +206,6 @@ void Button::paintEvent(QPaintEvent*)
         p.setBrush(Qt::NoBrush);
         p.drawRoundedRect(r.adjusted(0.5, 0.5, -0.5, -0.5), radius - 0.5, radius - 0.5);
     }
-    if (m_focusRing && hasFocus() && isEnabled()) {
-        p.setPen(QPen(Theme::withAlpha(c.accent, 0.9), 1.5));
-        p.setBrush(Qt::NoBrush);
-        p.drawRoundedRect(r.adjusted(-0.25, -0.25, 0.25, 0.25), radius, radius);
-    }
 
     const QFont f = textFont();
     const QFontMetrics fm(f);

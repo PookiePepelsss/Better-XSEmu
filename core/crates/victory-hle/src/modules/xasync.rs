@@ -945,6 +945,11 @@ impl Call {
     fn cleanup(&self, block: *mut AsyncBlock) {
         let now = {
             let mut busy = lock(&self.busy);
+            // once only: a second request (the block reused while the first still ran) cleaned
+            // up twice, a double free in the provider
+            if busy.1 {
+                return;
+            }
             busy.1 = true;
             busy.0 == 0
         };
@@ -1153,8 +1158,12 @@ fn complete_call(call: &Call, block: *mut AsyncBlock, result: HRESULT, required_
         // Now, or when a `DoWork` or `Cancel` under way returns (44dfab53).
         call.cleanup(block);
         let mut calls = lock(&CALLS);
-        publish();
-        calls.remove(&(block as usize));
+        // only while the block is still this call's: a title that reused it for a new call
+        // during cleanup keeps that call's status and its registration
+        if calls.get(&(block as usize)).is_some_and(|c| std::ptr::eq(Arc::as_ptr(c), call)) {
+            publish();
+            calls.remove(&(block as usize));
+        }
     } else {
         publish();
         *done = Some(result);

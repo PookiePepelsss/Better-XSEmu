@@ -393,31 +393,45 @@ impl Stream {
         }
         // SAFETY: the title's input in its connection memory.
         let bytes = unsafe { std::slice::from_raw_parts(input, input_length as usize) };
-        let frames: Vec<f32> = match &mut self.decoder {
+        let unconverted_before = converter.input.len() / channels;
+        let added = match &mut self.decoder {
             Some(decoder) => {
-                let mut pcm = vec![0f32; MAX_FRAMES * channels];
-                let Ok(decoded) = decoder.decode(bytes, MAX_FRAMES, &mut pcm) else {
+                // decoded into one buffer kept per thread and moved straight into the converter:
+                // a ~46 KB zeroed Vec and two copies per packet were on the title's enqueue call
+                thread_local! {
+                    static PCM: std::cell::RefCell<Vec<f32>> = const { std::cell::RefCell::new(Vec::new()) };
+                }
+                let decoded = PCM.with(|pcm| {
+                    let mut pcm = pcm.borrow_mut();
+                    if pcm.len() < MAX_FRAMES * channels {
+                        pcm.resize(MAX_FRAMES * channels, 0.0);
+                    }
+                    let decoded = decoder.decode(bytes, MAX_FRAMES, &mut pcm[..MAX_FRAMES * channels]).ok()?;
+                    let first = (command.first_frame as usize).min(decoded);
+                    let count = (decoded - first).min(command.frame_count as usize);
+                    converter.input.extend_from_slice(&pcm[first * channels..(first + count) * channels]);
+                    Some(count * channels)
+                });
+                let Some(added) = decoded else {
                     result.error = BAD_PACKET;
                     return;
                 };
-                let first = (command.first_frame as usize).min(decoded);
-                let count = (decoded - first).min(command.frame_count as usize);
-                pcm[first * channels..(first + count) * channels].to_vec()
+                added
             }
             None => {
                 let samples: Vec<f32> = bytes.as_chunks::<4>().0.iter().map(|b| f32::from_le_bytes(*b)).collect();
                 let count = samples.len() / channels;
-                if connection.options & DEINTERLEAVED_INPUT != 0 && channels == 2 {
+                let frames: Vec<f32> = if connection.options & DEINTERLEAVED_INPUT != 0 && channels == 2 {
                     (0..count).flat_map(|i| [samples[i], samples[count + i]]).collect()
                 } else {
                     samples[..count * channels].to_vec()
-                }
+                };
+                converter.input.extend_from_slice(&frames);
+                frames.len()
             }
         };
-        let unconverted_before = converter.input.len() / channels;
-        converter.input.extend_from_slice(&frames);
         let used = converter.run(command.target_pitch, command.pitch_ramp);
-        let used_here = used.min(unconverted_before + frames.len() / channels);
+        let used_here = used.min(unconverted_before + added / channels);
 
         let chunk = connection.chunk;
         let deinterleaved = connection.options & DEINTERLEAVED_OUTPUT != 0 && channels == 2;

@@ -281,7 +281,7 @@ void confirmInstall(QWidget* window, Services& s, const QString& runnerId, std::
         d->body()->addSpacing(12);
         d->body()->addWidget(new InfoNote(QStringLiteral("This runner is tuned for %1 GPUs. This PC has %2, so %3 is the better fit.")
                                               .arg(spec->recommendFor == RunnerSpec::Vendor::Amd ? QStringLiteral("AMD") : QStringLiteral("NVIDIA"),
-                                                   hw.gpuNameOrUnknown(), better ? better->name : QStringLiteral("XSEmu Core")),
+                                                   hw.gpuNameOrUnknown(), better ? better->name : QStringLiteral("XSEmu Core (Improved)")),
                                           Theme::Tone::Warning, QStringLiteral("warning")));
     }
     for (const QString& note : {build ? spec->buildNote : QString(), spec->note}) {

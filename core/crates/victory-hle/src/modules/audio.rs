@@ -665,7 +665,8 @@ impl Xma {
     }
 
     /// Fills every enabled context's output as far as it has room.
-    fn pump(&self) {
+    /// Fills every enabled voice's ring; how many there are.
+    fn pump(&self) -> usize {
         let start = Instant::now();
         let mut active = 0;
         for index in 0..self.voices.len() as u32 {
@@ -680,6 +681,7 @@ impl Xma {
         if took.as_millis() >= 4 {
             tracing::debug!(active, ms = took.as_millis(), "slow XMA decoding pass");
         }
+        active
     }
 }
 
@@ -786,7 +788,13 @@ fn decode(context: Context, voice: &mut Voice) -> bool {
         return true;
     };
     let decoder = voice.decoder.get_or_insert_with(|| xma::Decoder::new(channels, rate(context)));
-    let mut pcm = Vec::with_capacity(xma::FRAME_SAMPLES * channels);
+    // this thread's frame buffer from the last frame, emptied: no allocation per frame
+    thread_local! {
+        static PCM: std::cell::Cell<Vec<i16>> = const { std::cell::Cell::new(Vec::new()) };
+    }
+    let mut pcm = PCM.take();
+    pcm.clear();
+    pcm.reserve(xma::FRAME_SAMPLES * channels);
     voice.trace.frames += 1;
     if let Err(e) = decoder.decode(&frame.data, frame.bits, &mut pcm) {
         voice.trace.bad_frames += 1;
@@ -820,6 +828,7 @@ fn decode(context: Context, voice: &mut Voice) -> bool {
     let skip = (voice.skip * channels).min(pcm.len());
     voice.skip -= skip / channels;
     voice.pcm.extend(&pcm[skip..]);
+    PCM.set(pcm);
     if looping {
         // The loop's own skip is of its first frame, decoded next: not of
         // this one, its last.
@@ -917,9 +926,12 @@ fn wake_decoder() {
                     loop {
                         #[cfg(feature = "diagnostics")]
                         voice_log(&xma());
-                        xma().pump();
-                        // A 256-byte output block lasts 2.7 ms at 48 kHz mono.
-                        std::thread::park_timeout(std::time::Duration::from_millis(2));
+                        // A 256-byte output block lasts 2.7 ms at 48 kHz mono. With no voice
+                        // enabled the thread rests: a voice enabled or read wakes it at once
+                        // (`wake_decoder`), the timeout only a fallback (it woke 500 times a
+                        // second for the rest of the run)
+                        let idle = xma().pump() == 0;
+                        std::thread::park_timeout(std::time::Duration::from_millis(if idle { 100 } else { 2 }));
                     }
                 })
                 .map_or_else(|_| std::thread::current(), |h| h.thread().clone())

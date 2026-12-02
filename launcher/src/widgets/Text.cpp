@@ -64,14 +64,13 @@ void Label::setText(const QString& text)
 void Label::applyTheme()
 {
     setFont(fontFor(m_style));
-    // Colour from the application style sheet's rule for the role (`Theme::styleSheet`,
-    // `QLabel[xsRole=…]`), not the palette (the app style sheet restores palettes captured at a
-    // widget's first polish) nor a style sheet of its own: a sheet per label was parsed and
-    // polished again for every label on each theme switch, which is what made the switch lag.
-    if (property("xsRole").toInt() != int(m_role) || !property("xsRole").isValid()) {
-        setProperty("xsRole", int(m_role));
-        QWidget::style()->unpolish(this);
-        QWidget::style()->polish(this);
+    // Colour by the label's own palette: no style sheet rule names a label's colour, and the app
+    // sheet is set once (`Theme::styleSheet`), so nothing re-polishes labels on a switch.
+    QPalette pal = palette();
+    const QColor c = Theme::color(m_role);
+    if (pal.color(QPalette::WindowText) != c || !testAttribute(Qt::WA_SetPalette)) {
+        pal.setColor(QPalette::WindowText, c);
+        setPalette(pal);
     }
 }
 

@@ -86,7 +86,7 @@ impl Book {
         let mut entry = id.to_vec();
         entry.push(shaders.len() as u8);
         for s in shaders {
-            let hash = *blake3::hash(&s.container).as_bytes();
+            let hash = s.full_hash();
             let stage = STAGES.iter().position(|&x| x == s.stage).unwrap_or(0) as u8;
             entry.push(stage);
             entry.extend(hash);
@@ -361,10 +361,16 @@ pub fn make(dir: &Path, which: &[usize], mut each: impl FnMut(usize, Option<(f64
     let Ok(mut file) = std::fs::File::open(dir.join(SHADERS)) else { return };
     let wanted: HashSet<usize> = which.iter().copied().collect();
     let mut entries = HashMap::new();
-    if walk_pipelines(dir, |n, bytes| {
+    // stops at the last one wanted: a warm process asks for 40 of tens of thousands, and every
+    // one of them walked the whole book
+    let last = which.iter().copied().max().unwrap_or(0);
+    let mut n = 0;
+    if walk_places(dir, |_, bytes| {
         if wanted.contains(&n) {
             entries.insert(n, bytes.to_vec());
         }
+        n += 1;
+        n <= last && entries.len() < wanted.len()
     }).is_err() { return }
     let mut read = |hash: &[u8; 32]| {
         let &(_, at, len) = places.get(hash)?;
@@ -591,7 +597,17 @@ fn parse(
         rest = after;
         let mut hash = [0; 32];
         hash.copy_from_slice(&head[1..]);
-        shaders.push(super::shader(STAGES.get(usize::from(head[0]))?, &read(&hash)?));
+        let stage = STAGES.get(usize::from(head[0]))?;
+        // one made already is used as it is: no read of the book, no hash of the container
+        let shader = match super::shader_by_hash(&hash) {
+            Some(shader) => shader,
+            None => super::shader(stage, &read(&hash)?),
+        };
+        // a container that is not what the entry names (a damaged book) makes no pipeline
+        if shader.full_hash() != hash {
+            return None;
+        }
+        shaders.push(shader);
     }
     let (&graphics, rest) = rest.split_first()?;
     let g = match graphics {
@@ -780,6 +796,54 @@ mod tests {
         assert_eq!(back.describe(), g.describe());
         assert!(GraphicsState::get(&bytes[..bytes.len() - 1]).is_none());
         assert!(GraphicsState::get(&bytes[..9]).is_none());
+    }
+
+    fn entry_of(hash: &[u8; 32]) -> Vec<u8> {
+        let mut entry = vec![0u8; 16];
+        entry.push(1);
+        entry.push(STAGES.iter().position(|&s| s == "compute").unwrap() as u8);
+        entry.extend(hash);
+        entry.push(0);
+        entry
+    }
+
+    #[test]
+    fn a_shared_container_is_read_once_and_a_damaged_one_is_refused() {
+        let container = b"known.rs test container: read once".to_vec();
+        let hash = *blake3::hash(&container).as_bytes();
+        let mut reads = 0;
+        let mut read = |_: &[u8; 32]| {
+            reads += 1;
+            Some(container.clone())
+        };
+        let entry = entry_of(&hash);
+        assert!(parse(&entry, &mut read).is_some());
+        assert!(parse(&entry, &mut read).is_some());
+        assert_eq!(reads, 1, "the second pipeline used the one made");
+        let wrong = *blake3::hash(b"known.rs test: some other container").as_bytes();
+        let mut damaged = |_: &[u8; 32]| Some(b"known.rs test: not what the entry names".to_vec());
+        assert!(parse(&entry_of(&wrong), &mut damaged).is_none());
+    }
+
+    #[test]
+    fn the_stopping_walk_numbers_records_as_the_whole_walk_does() {
+        let dir = tempfile::tempdir().unwrap();
+        let records: [&[u8]; 4] = [b"one", &[7; 70_000], b"", b"four"];
+        let mut bytes: Vec<u8> = records.iter().flat_map(|r| (r.len() as u32).to_le_bytes().into_iter().chain(r.iter().copied())).collect();
+        bytes.extend(9u32.to_le_bytes()); // a torn tail
+        std::fs::write(dir.path().join(PIPELINES), &bytes).unwrap();
+        let mut whole = Vec::new();
+        walk_pipelines(dir.path(), |n, b| whole.push((n, b.to_vec()))).unwrap();
+        let mut stopping = Vec::new();
+        let mut n = 0;
+        walk_places(dir.path(), |_, b| {
+            stopping.push((n, b.to_vec()));
+            n += 1;
+            true
+        })
+        .unwrap();
+        assert_eq!(whole.len(), 4);
+        assert_eq!(stopping, whole);
     }
 
     #[test]

@@ -1193,8 +1193,11 @@ pub(crate) fn prepare(o: &Play) -> Result<Ready> {
     let exe =
         std::fs::canonicalize(&exe).map_or(exe, |canonical| without_verbatim_prefix(&canonical));
 
+    // the memory query beside the shader model's (a child that makes a device): the two waited
+    // on each other for nothing. The check keeps the main thread (it may ask a question).
+    let memory = std::thread::spawn(victory_hle::streamline::ram_and_page_files);
     check_shader_model()?;
-    if let Some((ram, files)) = victory_hle::streamline::ram_and_page_files()
+    if let Some((ram, files)) = memory.join().ok().flatten()
         && let Some(warning) = memory_warning(ram, &files)
     {
         println!("{warning}");

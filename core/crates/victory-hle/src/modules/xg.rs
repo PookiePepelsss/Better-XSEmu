@@ -867,11 +867,10 @@ pub extern "system" fn XGEnterExclusiveLock() -> i32 {
     1
 }
 
-/// `XGLeaveExclusiveLock()`: nothing while locking is off.
+/// `XGLeaveExclusiveLock()`: a no-op unless this thread holds the lock, so it is left even when
+/// locking was switched off while held (skipping it then left the lock owned for good).
 pub extern "system" fn XGLeaveExclusiveLock() {
-    if LOCKING.load(Ordering::Acquire) {
-        EXCLUSIVE.leave();
-    }
+    EXCLUSIVE.leave();
 }
 
 // D3D11-style descriptions (`XG_TEXTURE1D_DESC` and the others).
@@ -1904,5 +1903,13 @@ mod tests {
         let bad = desc(256, 256, 1, 28, 0x103);
         assert_eq!(XGCreateTextureComputer(&bad, &mut c), E_INVALIDARG);
         assert_eq!(module().exports.len(), 20);
+    }
+
+    #[test]
+    fn the_lock_is_left_when_locking_is_switched_off_while_held() {
+        EXCLUSIVE.enter();
+        LOCKING.store(false, Ordering::Release);
+        XGLeaveExclusiveLock();
+        assert_eq!(EXCLUSIVE.owner.lock().unwrap().0, None);
     }
 }

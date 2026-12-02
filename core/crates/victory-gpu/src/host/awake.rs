@@ -234,7 +234,9 @@ fn run(device: &ID3D12Device, wanted: &dyn Fn() -> bool, stop: &AtomicBool) -> w
         let mut result = Ok(());
         while !stop.load(Ordering::Relaxed) && result.is_ok() {
             if !wanted() {
-                std::thread::sleep(Duration::from_millis(2));
+                // a frame's notice is soon enough to start keeping the card awake: at 2 ms this
+                // woke 500 times a second for as long as it was not wanted
+                std::thread::sleep(Duration::from_millis(16));
                 continue;
             }
             // Never more than two on the way.

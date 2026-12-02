@@ -1,6 +1,7 @@
 #pragma once
 
 #include "theme/Theme.h"
+#include "widgets/Motion.h"
 
 #include <QComboBox>
 
@@ -69,9 +70,18 @@ class Dropdown : public QComboBox {
 public:
     using QComboBox::QComboBox;
 
+public:
+    void showPopup() override;
+    void hidePopup() override;
+
 protected:
     void paintEvent(QPaintEvent*) override;
     bool event(QEvent* e) override;
+
+private:
+    bool m_open = false;
+    Tween* m_hoverT = new Tween(this); // the hover fill eases, as a button's does
+    bool m_above = false; // the list opened above (no room below)
 };
 
 // 180×32 drop-down with (label, value) items.

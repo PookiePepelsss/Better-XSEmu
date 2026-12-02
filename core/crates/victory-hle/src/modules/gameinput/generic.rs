@@ -308,7 +308,9 @@ pub(super) fn state(shape: &Shape, raw: &Raw, layout: &Layout) -> PadState {
 
 /// `VICTORY_GENERIC_PADS=0` reads no generic pad.
 pub(super) fn enabled() -> bool {
-    std::env::var_os("VICTORY_GENERIC_PADS").is_none_or(|v| v != "0")
+    // read once: a launch switch, asked on every input poll
+    static ON: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
+    *ON.get_or_init(|| std::env::var_os("VICTORY_GENERIC_PADS").is_none_or(|v| v != "0"))
 }
 
 /// The layout for a pad of this vendor: `VICTORY_PAD_BUTTONS`'s when set

@@ -6,6 +6,7 @@
 #include "widgets/Shell.h"
 #include "widgets/Text.h"
 
+#include <QFocusEvent>
 #include <QAbstractItemView>
 #include <QDir>
 #include <QEvent>
@@ -13,6 +14,10 @@
 #include <QHBoxLayout>
 #include <QPainter>
 #include <QPainterPath>
+#include <QListView>
+#include <QPropertyAnimation>
+#include <QRegion>
+#include <QStyledItemDelegate>
 #include <QVBoxLayout>
 
 namespace SettingsKit {
@@ -239,6 +244,74 @@ Section makeSection(const QString& title, const QString& description)
     return {page, v, group};
 }
 
+namespace {
+
+// A dropdown open: its button and its list are one shape, rounded like the buttons on the outside and
+// square where the two meet. `squareTop`: the side of `box` that meets the other part.
+QPainterPath joinedShape(const QRectF& box, bool squareTop)
+{
+    const qreal r = Metrics::RadiusLg;
+    QPainterPath shape;
+    shape.setFillRule(Qt::WindingFill); // the square half adds to the round shape, not cuts it
+    shape.addRoundedRect(box, r, r);
+    shape.addRect(squareTop ? box.adjusted(0, 0, 0, -box.height() / 2) : box.adjusted(0, box.height() / 2, 0, 0));
+    return shape.simplified();
+}
+
+// The edge of that shape, open on the joining side: down one side, round the far corners, up the
+// other (a simplified outline kept a stray line where the square half met the round one).
+QPainterPath joinedEdge(const QRectF& box, bool squareTop)
+{
+    const qreal r = Metrics::RadiusLg;
+    const qreal d = 2 * r;
+    QPainterPath edge;
+    if (squareTop) {
+        edge.moveTo(box.left(), box.top());
+        edge.lineTo(box.left(), box.bottom() - r);
+        edge.arcTo(QRectF(box.left(), box.bottom() - d, d, d), 180, 90);
+        edge.lineTo(box.right() - r, box.bottom());
+        edge.arcTo(QRectF(box.right() - d, box.bottom() - d, d, d), 270, 90);
+        edge.lineTo(box.right(), box.top());
+    } else {
+        edge.moveTo(box.left(), box.bottom());
+        edge.lineTo(box.left(), box.top() + r);
+        edge.arcTo(QRectF(box.left(), box.top(), d, d), 180, -90);
+        edge.lineTo(box.right() - r, box.top());
+        edge.arcTo(QRectF(box.right() - d, box.top(), d, d), 90, -90);
+        edge.lineTo(box.right(), box.bottom());
+    }
+    return edge;
+}
+
+// The edge round a dropdown's open list, over the list and letting clicks through: no line where it
+// meets the button, which draws its own part of the same edge.
+class DropEdge : public QWidget {
+public:
+    DropEdge(QWidget* list, bool squareTop)
+        : QWidget(list)
+        , m_squareTop(squareTop)
+    {
+        setAttribute(Qt::WA_TransparentForMouseEvents);
+        setAttribute(Qt::WA_NoSystemBackground);
+    }
+    void setSquareTop(bool on) { m_squareTop = on; update(); }
+
+protected:
+    void paintEvent(QPaintEvent*) override
+    {
+        QPainter p(this);
+        p.setRenderHint(QPainter::Antialiasing);
+        p.setPen(QPen(Theme::instance().palette().borderStrong, 1));
+        p.setBrush(Qt::NoBrush);
+        p.drawPath(joinedEdge(QRectF(rect()).adjusted(0.5, 0, -0.5, 0).adjusted(0, m_squareTop ? 0 : 0.5, 0, m_squareTop ? -0.5 : 0), m_squareTop));
+    }
+
+private:
+    bool m_squareTop;
+};
+
+}
+
 void Dropdown::paintEvent(QPaintEvent*)
 {
     const Palette& c = Theme::instance().palette();
@@ -247,10 +320,28 @@ void Dropdown::paintEvent(QPaintEvent*)
     if (!isEnabled())
         p.setOpacity(Metrics::DisabledOpacity);
     const bool hover = underMouse() && isEnabled();
-    const QRectF r = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
-    p.setPen(QPen(hasFocus() ? Theme::withAlpha(c.accent, 0.8) : hover ? Motion::mix(c.borderStrong, c.text3, 0.35) : c.borderStrong, 1));
-    p.setBrush(hover ? c.raised : c.well);
-    p.drawRoundedRect(r, Metrics::RadiusLg, Metrics::RadiusLg);
+    // a filled button, no edge and no ring: brighter under the mouse, brighter still while open
+    p.setPen(Qt::NoPen);
+    // resting fill, easing to the hover fill; open, the list's card colour, which it joins
+    p.setBrush(m_open ? c.surface : Motion::mix(c.well, c.raised, isEnabled() ? m_hoverT->value() : 0));
+    // one shape with the list while open: square where the list meets it, round on the far side
+    if (m_open)
+        p.drawPath(joinedShape(QRectF(rect()), m_above));
+    else
+        p.drawRoundedRect(QRectF(rect()), Metrics::RadiusLg, Metrics::RadiusLg);
+    // a thin edge, as a secondary button has: a touch stronger under the mouse; open, it runs on round
+    // the list and leaves the side the two share open
+    p.save();
+    p.setPen(QPen(m_open ? c.borderStrong : Motion::mix(c.borderStrong, c.text3, 0.35 * (isEnabled() ? m_hoverT->value() : 0)), 1));
+    p.setBrush(Qt::NoBrush);
+    const QRectF edge = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
+    if (m_open) {
+        // open toward the list: the far side and both sides, nothing along the join
+        p.drawPath(joinedEdge(QRectF(rect()).adjusted(0.5, m_above ? 0 : 0.5, -0.5, m_above ? -0.5 : 0), m_above));
+    } else {
+        p.drawRoundedRect(edge, Metrics::RadiusLg, Metrics::RadiusLg);
+    }
+    p.restore();
     p.setFont(Theme::font(13));
     p.setPen(c.text);
     QRect text = rect().adjusted(12, 0, -30, 0);
@@ -260,19 +351,81 @@ void Dropdown::paintEvent(QPaintEvent*)
         text.setLeft(text.left() + s.width() + 8);
     }
     p.drawText(text, Qt::AlignVCenter | Qt::AlignLeft, QFontMetrics(p.font()).elidedText(currentText(), Qt::ElideRight, text.width()));
-    Icon::paint(p, QRectF(width() - 24, (height() - 12) / 2.0, 12, 12), QStringLiteral("chevron-down"), c.text2, 12);
+    const QRectF chevron(width() - 24, (height() - 12) / 2.0, 12, 12);
+    if (m_open) {
+        // pointing up while the list is open
+        p.translate(chevron.center());
+        p.rotate(180);
+        p.translate(-chevron.center());
+    }
+    Icon::paint(p, chevron, QStringLiteral("chevron-down"), m_open || hover ? c.text : c.text2, 12);
 }
 
 bool Dropdown::event(QEvent* e)
 {
-    if (e->type() == QEvent::Enter || e->type() == QEvent::Leave)
-        update();
+    if (e->type() == QEvent::Enter)
+        m_hoverT->to(1);
+    else if (e->type() == QEvent::Leave)
+        m_hoverT->to(0);
     return QComboBox::event(e);
+}
+
+void Dropdown::showPopup()
+{
+    // the list holds the other choices only: the one picked is on the button already
+    if (count() <= 1)
+        return;
+    if (auto* rows = qobject_cast<QListView*>(view()))
+        rows->setRowHidden(currentIndex(), true);
+    m_open = true;
+    QComboBox::showPopup();
+    // flush against the button and as wide as it (Qt leaves a gap and sizes it to its items)
+    if (QWidget* list = view()->window(); list != window()) {
+        const QPoint below = mapToGlobal(QPoint(0, height()));
+        m_above = list->y() < mapToGlobal(QPoint(0, 0)).y();
+        const int w = qMax(width(), list->width());
+        list->setGeometry(below.x(), m_above ? mapToGlobal(QPoint(0, 0)).y() - list->height() : below.y(), w, list->height());
+        // rounded like the buttons on its far side, square where it meets the button, and edged
+        list->setMask(QRegion(joinedShape(QRectF(0, 0, w, list->height()), !m_above).toFillPolygon().toPolygon()));
+        auto* edge = static_cast<DropEdge*>(list->findChild<QWidget*>(QStringLiteral("dropEdge"), Qt::FindDirectChildrenOnly));
+        if (!edge) {
+            edge = new DropEdge(list, !m_above);
+            edge->setObjectName(QStringLiteral("dropEdge"));
+        }
+        edge->setSquareTop(!m_above);
+        edge->setGeometry(0, 0, w, list->height());
+        edge->raise();
+        edge->show();
+        // fades in, as the launcher's other panels do
+        if (!Motion::reduced()) {
+            auto* fade = new QPropertyAnimation(list, "windowOpacity", list);
+            fade->setDuration(Motion::Fast);
+            fade->setEasingCurve(QEasingCurve::OutCubic);
+            fade->setStartValue(0.0);
+            fade->setEndValue(1.0);
+            fade->start(QAbstractAnimation::DeleteWhenStopped);
+        }
+    }
+    update();
+}
+
+void Dropdown::hidePopup()
+{
+    QComboBox::hidePopup();
+    if (auto* rows = qobject_cast<QListView*>(view())) {
+        for (int row = 0; row < count(); ++row)
+            rows->setRowHidden(row, false);
+    }
+    m_open = false;
+    update();
 }
 
 QComboBox* dropdown(const QList<QPair<QString, QVariant>>& items, const QVariant& current, int width)
 {
     auto* c = new Dropdown;
+    // Fusion gives a combo's list QComboMenuDelegate, which draws menu items itself: a frame round
+    // the current one, none of the sheet's item rules. The standard delegate follows the sheet.
+    c->setItemDelegate(new QStyledItemDelegate(c));
     for (const auto& it : items)
         c->addItem(it.first, it.second);
     const int i = c->findData(current);

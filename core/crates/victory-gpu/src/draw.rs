@@ -19,6 +19,14 @@ static DEFRAG_INDIRECT: AtomicU64 = AtomicU64::new(0);
 
 const DEFRAG_HASH: &str = "02384a60fda6f2d0";
 
+/// The title whose defrag pass this is runs: the F1 menu shows that game's own settings only then
+/// (`menu::Menu::hidden`), not to every other game.
+static DEFRAG_GAME: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+pub(crate) fn defrag_game() -> bool {
+    DEFRAG_GAME.load(Ordering::Relaxed)
+}
+
 pub(crate) fn defrag_counts() -> (u64, u64, u64) {
     (
         DEFRAG_DISPATCHES.load(Ordering::Relaxed),
@@ -34,6 +42,7 @@ fn note_defrag(p: &HostPipeline, groups: Option<u64>) {
     if stage.shader.hash != DEFRAG_HASH {
         return;
     }
+    DEFRAG_GAME.store(true, Ordering::Relaxed);
     if let Some(groups) = groups {
         DEFRAG_DISPATCHES.fetch_add(1, Ordering::Relaxed);
         DEFRAG_GROUPS.fetch_add(groups, Ordering::Relaxed);
@@ -594,6 +603,49 @@ fn argument_copies(first: &std::sync::Arc<crate::shadow::Shadow>) -> Vec<(u64, I
 }
 
 /// What one title list has set, and what its host list was last given.
+/// The root arguments a host list has under one root signature, by parameter: a draw sets
+/// only those that differ (the same values again are a call each, draw after draw). Exact
+/// values, no hashes; emptied whenever a root signature is set on the list (which unsets them
+/// all), and a parameter set elsewhere is forgotten. `VICTORY_ROOT_ARG_SKIP=0`: every argument
+/// is set every draw, as before.
+#[derive(Default)]
+struct RootArgs(Vec<Vec<u32>>);
+
+impl RootArgs {
+    /// Whether `param` has `words` already; if not, notes that it is about to.
+    fn same(&mut self, param: u32, words: &[u32]) -> bool {
+        if !crate::toggled!("VICTORY_ROOT_ARG_SKIP") {
+            return false;
+        }
+        // (a frame being recorded for replay gets every call, as before)
+        #[cfg(feature = "diagnostics")]
+        if crate::replay::record::on() {
+            return false;
+        }
+        let i = param as usize;
+        if self.0.len() <= i {
+            self.0.resize_with(i + 1, Vec::new);
+        }
+        let had = &mut self.0[i];
+        if !had.is_empty() && had.as_slice() == words {
+            return true;
+        }
+        had.clear();
+        had.extend_from_slice(words);
+        false
+    }
+
+    fn forget(&mut self, param: u32) {
+        if let Some(had) = self.0.get_mut(param as usize) {
+            had.clear();
+        }
+    }
+
+    fn clear(&mut self) {
+        self.0.iter_mut().for_each(Vec::clear);
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct State {
     pipeline: usize,
@@ -651,6 +703,8 @@ pub(crate) struct State {
     host_pipeline: usize,
     /// Graphics, compute.
     host_roots: [usize; 2],
+    /// The root arguments the host list has under `host_roots` ([`RootArgs`]).
+    host_args: [RootArgs; 2],
     host_heaps: [usize; 2],
     host_heaps_set: bool,
     /// The host list's [`HostList::rests`] when this state last bound: a
@@ -2401,17 +2455,25 @@ impl State {
             0 => None,
             h => crate::descriptor::heap(h as This).host(),
         }?;
-        let (mut addresses, mut constants) = (Vec::new(), Vec::new());
+        // this thread's lists from the last draw, emptied: no allocation per draw (taken, not
+        // borrowed, so a nested call only allocates its own)
+        thread_local! {
+            static LISTS: std::cell::Cell<(Vec<u64>, Vec<u32>, Vec<u64>)> = const { std::cell::Cell::new((Vec::new(), Vec::new(), Vec::new())) };
+        }
+        let (mut addresses, mut constants, mut written) = LISTS.take();
+        addresses.clear();
+        constants.clear();
+        written.clear();
         // (What it may write: its root views of unordered access.)
-        let written: Vec<u64> = t
-            .used
-            .iter()
-            .filter(|u| u.kind == ResourceType::Uav && u.root == RootType::Descriptor)
-            .filter_map(|u| match self.roots_ref(compute).get(usize::from(u.slot)) {
-                Some(&Root::View(address)) => Some(address),
-                _ => None,
-            })
-            .collect();
+        written.extend(
+            t.used
+                .iter()
+                .filter(|u| u.kind == ResourceType::Uav && u.root == RootType::Descriptor)
+                .filter_map(|u| match self.roots_ref(compute).get(usize::from(u.slot)) {
+                    Some(&Root::View(address)) => Some(address),
+                    _ => None,
+                }),
+        );
         for root in self.roots_ref(compute) {
             match root {
                 // (Of a program that only walks structures, the structures'
@@ -2426,7 +2488,9 @@ impl State {
                 addresses.push(self.view_address(compute, u.slot, u.dword));
             }
         }
-        crate::memory::ready(list, heap, &addresses, &written, &constants, use_, t.threads)
+        let ready = crate::memory::ready(list, heap, &addresses, &written, &constants, use_, t.threads);
+        LISTS.set((addresses, constants, written));
+        ready
     }
 
     /// The bound heap holding `handle`.
@@ -2721,6 +2785,8 @@ impl State {
                 }
             }
             self.host_roots[usize::from(compute)] = root;
+            // a root signature set on the list leaves none of its arguments set
+            self.host_args[usize::from(compute)].clear();
         }
         // By host object: a title pipeline released and another made at its
         // address is another host pipeline (the list keeps the old one).
@@ -2812,11 +2878,13 @@ impl State {
                     self.user.extend_from_slice(values);
                 }
                 // SAFETY: an open list; `values` covers the parameter.
-                unsafe {
-                    if compute {
-                        l.SetComputeRoot32BitConstants(param, dwords, values.as_ptr().cast(), 0);
-                    } else {
-                        l.SetGraphicsRoot32BitConstants(param, dwords, values.as_ptr().cast(), 0);
+                if !self.host_args[usize::from(compute)].same(param, values) {
+                    unsafe {
+                        if compute {
+                            l.SetComputeRoot32BitConstants(param, dwords, values.as_ptr().cast(), 0);
+                        } else {
+                            l.SetGraphicsRoot32BitConstants(param, dwords, values.as_ptr().cast(), 0);
+                        }
                     }
                 }
             }
@@ -2907,6 +2975,10 @@ impl State {
                             0,
                             None,
                         ));
+                    }
+                    let view = [u32::from(srv), gpu as u32, (gpu >> 32) as u32];
+                    if self.host_args[usize::from(compute)].same(param, &view) {
+                        continue;
                     }
                     // SAFETY: an open list; the address is in live memory.
                     unsafe {
@@ -3011,6 +3083,8 @@ impl State {
         compute: bool,
         writes: bool,
     ) -> bool {
+        // set here, not through the cache: whatever it noted for the parameter is no longer so
+        self.host_args[usize::from(compute)].forget(param);
         const UNORDERED: i32 = D3D12_RESOURCE_FLAG_ALLOW_UNORDERED_ACCESS.0;
         static LIMIT: std::sync::OnceLock<u64> = std::sync::OnceLock::new();
         let limit = *LIMIT.get_or_init(|| {
@@ -3125,6 +3199,8 @@ impl State {
         compute: bool,
         biased: bool,
     ) -> bool {
+        // set here, not through the cache: whatever it noted for the parameter is no longer so
+        self.host_args[usize::from(compute)].forget(param);
         let heap = match self.heaps[0] {
             0 => None,
             h => Some(crate::descriptor::heap(h as This)),
@@ -4755,6 +4831,7 @@ impl State {
             if let Some((param, word)) = compute_word(p, victory_shader::emit::USER_DISPATCH_THREADS_X) {
                 // SAFETY: an open list; the root signature has the word.
                 unsafe { list.list.SetComputeRoot32BitConstant(param, threads[0], word) };
+                self.host_args[1].forget(param);
             }
         }
         note_defrag(p, Some(u64::from(x) * u64::from(y) * u64::from(z)));
@@ -8089,6 +8166,22 @@ mod tests {
 #[cfg(test)]
 mod scissor_clamp_tests {
     use super::*;
+
+    #[test]
+    fn root_args_skip_only_what_the_list_has() {
+        let mut args = RootArgs::default();
+        assert!(!args.same(3, &[1, 2]), "nothing noted: set");
+        assert!(args.same(3, &[1, 2]), "the same again: skipped");
+        assert!(!args.same(3, &[1, 9]), "another value: set");
+        assert!(!args.same(0, &[1, 9]), "another parameter: set");
+        args.forget(3);
+        assert!(!args.same(3, &[1, 9]), "set elsewhere: set again");
+        args.clear();
+        assert!(!args.same(0, &[1, 9]) && !args.same(3, &[1, 9]), "a root signature set: all set again");
+        args.forget(60);
+        assert!(!args.same(60, &[]), "an empty argument is never taken as had");
+        assert!(!args.same(60, &[]));
+    }
     use windows::Win32::Graphics::Direct3D::Fxc::D3DCompile;
     use windows::Win32::Graphics::Direct3D::{D3D_FEATURE_LEVEL_12_0, D3D_PRIMITIVE_TOPOLOGY_TRIANGLELIST, ID3DBlob};
     use windows::Win32::Graphics::Dxgi::Common::{DXGI_FORMAT_R8G8B8A8_UNORM, DXGI_SAMPLE_DESC};

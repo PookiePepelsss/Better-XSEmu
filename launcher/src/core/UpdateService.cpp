@@ -278,8 +278,8 @@ QString UpdateService::previousCoreDir() const { return m_coreDir + QLatin1Strin
 
 QString UpdateService::builtFromSourceNote() const
 {
-    return QStringLiteral("This launcher was built from source (version %1), so its own releases do not replace it; "
-                          "XSEmu Core updates still come through.")
+    return QStringLiteral("This launcher was built from source (version %1) with its own XSEmu Cores, so releases "
+                          "do not replace the launcher or its Cores.")
         .arg(launcherVersion());
 }
 
@@ -290,6 +290,7 @@ void UpdateService::simulateForScreenshot(const Status& status)
     // the fixtures show what this build would really do: one built from source never offers itself
     if (!releasedBuild()) {
         m_status.launcherUpdate = false;
+        m_status.coreUpdate = false;
         m_status.state = m_status.coreUpdate ? State::Available : State::UpToDate;
         m_status.message = m_status.coreUpdate
             ? QStringLiteral("XSEmu Core %1 is available. %2").arg(m_status.release.core.version, builtFromSourceNote())
@@ -404,7 +405,7 @@ void UpdateService::check(bool manual)
         return;
     refresh();
     m_manual = manual;
-    setState(State::Checking, QStringLiteral("Checking for updates..."));
+    setState(State::Checking, QStringLiteral("Checking for updates"));
 
     // Everything the worker needs, read here: QSettings is not shared with another thread.
     auto inputs = std::make_shared<CheckInputs>(CheckInputs{launcherVersion(), m_status.installedCore, m_settings.prereleaseUpdates()});
@@ -485,8 +486,9 @@ void UpdateService::runCheck(const CheckInputs& in)
         s.installedCore = in.core;
         s.launcherUpdate = releasedBuild() && info.launcher.valid() && newerThan(info.launcher.version, in.launcher);
         // A Core whose version nobody knows (a hand-placed program) is not replaced blindly, and a
-        // Core outside the launcher's folder is never replaced at all.
-        s.coreUpdate = info.core.valid() && !in.core.isEmpty() && newerThan(info.core.version, in.core);
+        // Core outside the launcher's folder is never replaced at all. A build from source ships its
+        // own Cores: a release's would put the original back over them, so none is offered.
+        s.coreUpdate = releasedBuild() && info.core.valid() && !in.core.isEmpty() && newerThan(info.core.version, in.core);
         s.checkedAt = QDateTime::currentDateTimeUtc();
         if (s.updateAvailable()) {
             found = s;
@@ -592,7 +594,7 @@ void UpdateService::runInstall(Part part, const ReleasePart& releasePart)
         fail(error == QLatin1String("cancelled") ? QStringLiteral("Stopped.") : QStringLiteral("Could not download %1: %2").arg(releasePart.asset, error));
         return;
     }
-    post([this] { setState(State::Applying, QStringLiteral("Checking the download...")); });
+    post([this] { setState(State::Applying, QStringLiteral("Checking the download")); });
     if (m_gate.owner() != ProcessGate::Owner::Update) {
         fail(QStringLiteral("The update lost its turn to a game or a warm-up; nothing was replaced."));
         return;
@@ -713,7 +715,7 @@ bool UpdateService::applyCore(const QString& staged, const ReleasePart& part, co
             return fail(QStringLiteral("%1 in the Core's archive does not have the SHA-256 its release says.").arg(f.name));
     }
     post([this] {
-        m_status.message = QStringLiteral("Checking the new XSEmu Core...");
+        m_status.message = QStringLiteral("Checking the new XSEmu Core");
         emit changed();
     });
     const EmulatorBuild probe = EmulatorBuild::probe(join(staged, program));

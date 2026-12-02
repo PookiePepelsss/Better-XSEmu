@@ -678,7 +678,7 @@ void FirstLaunchPage::refreshRunners()
     else if (!hasGame)
         m_runnerContext->setText(QStringLiteral("No game detected. Go back to add a folder, or choose a runner later from Game details."));
     else if (!m_s.hardware.ready())
-        m_runnerContext->setText(QStringLiteral("Detecting your GPU… XSEmu Core is selected for now unless you choose another runner."));
+        m_runnerContext->setText(QStringLiteral("Detecting your GPU… XSEmu Core (Improved) is selected for now unless you choose another runner."));
     else
         m_runnerContext->setText(rec.reason);
     m_runnerGame->setEnabled(hasGame && !pending && !scanning);
@@ -743,7 +743,7 @@ void FirstLaunchPage::refreshRunnerAction()
     m_skip->setText(pending ? QStringLiteral("Cancel install") : QStringLiteral("Skip for now"));
     m_skip->setVisible(pending || hasGame);
     m_next->setEnabled(!pending && (!hasGame || (!m_s.library.isScanning() && (runnable || canInstall))));
-    m_next->setText(pending || status.state == State::Installing ? QStringLiteral("Installing…")
+    m_next->setText(pending || status.state == State::Installing ? QStringLiteral("Installing")
                     : !hasGame ? QStringLiteral("Open library")
                     : runnable ? QStringLiteral("Use this runner")
                     : status.state == State::Failed ? QStringLiteral("Try install again…")

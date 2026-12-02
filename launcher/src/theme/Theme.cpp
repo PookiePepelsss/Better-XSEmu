@@ -3,6 +3,8 @@
 #include <QWidget>
 
 #include <QApplication>
+#include <QStyle>
+#include <QElapsedTimer>
 #include <QFontDatabase>
 #include <QPalette>
 #include <QSettings>
@@ -168,10 +170,13 @@ void Theme::refresh()
         pal.setColor(QPalette::Window, m_palette.bg);
         pal.setColor(QPalette::WindowText, m_palette.text);
         pal.setColor(QPalette::Base, m_palette.surface);
-        pal.setColor(QPalette::AlternateBase, m_palette.hover);
+        pal.setColor(QPalette::AlternateBase, m_palette.raised);
         pal.setColor(QPalette::Text, m_palette.text);
         pal.setColor(QPalette::PlaceholderText, m_palette.text3);
-        pal.setColor(QPalette::Button, m_palette.surface);
+        pal.setColor(QPalette::Button, m_palette.well);
+        pal.setColor(QPalette::BrightText, m_palette.text2);
+        pal.setColor(QPalette::Midlight, m_palette.divider);
+        pal.setColor(QPalette::LinkVisited, m_palette.accentSoft);
         pal.setColor(QPalette::ButtonText, m_palette.text);
         pal.setColor(QPalette::Highlight, m_palette.accent);
         pal.setColor(QPalette::HighlightedText, m_palette.onAccent);
@@ -183,7 +188,25 @@ void Theme::refresh()
         pal.setColor(QPalette::Disabled, QPalette::WindowText, m_palette.text3);
         pal.setColor(QPalette::Disabled, QPalette::ButtonText, m_palette.text3);
         m_app->setPalette(pal);
-        m_app->setStyleSheet(styleSheet());
+        // (the same text every time: set once, at install)
+        if (m_app->styleSheet().isEmpty()) {
+            m_app->setStyleSheet(styleSheet());
+        } else {
+            // A sheet's palette(...) colours are taken when a widget is styled: the few kinds the
+            // sheet colours are styled again to take the new palette (a dropdown's list stayed
+            // dark on a light page). Dozens of widgets, not the thousands a new sheet re-styles.
+            static const char* const kinds[] = {"QAbstractItemView", "QScrollBar", "QLineEdit", "QMenu", "QHeaderView",
+                                                "QRadioButton", "QPlainTextEdit", "QTextEdit", "QComboBox", "QComboBoxPrivateContainer"};
+            for (QWidget* w : QApplication::allWidgets()) {
+                for (const char* kind : kinds) {
+                    if (w->inherits(kind)) {
+                        w->style()->unpolish(w);
+                        w->style()->polish(w);
+                        break;
+                    }
+                }
+            }
+        }
     }
     emit changed();
     for (QWidget* w : held)
@@ -298,52 +321,41 @@ QFont Theme::mono(int px, int weight)
 
 QString Theme::styleSheet() const
 {
-    const Palette& p = m_palette;
-    QString s;
-    s += QStringLiteral("QToolTip { background: %1; color: %2; border: 1px solid %3; border-radius: 8px; padding: 4px 8px; }\n")
-             .arg(css(p.raised), css(p.text), css(p.borderStrong));
-    s += QStringLiteral("QScrollArea, QScrollArea > QWidget > QWidget#scrollContents { background: transparent; border: none; }\n");
-    s += QStringLiteral("QScrollBar:vertical { background: transparent; width: 10px; margin: 4px 2px 4px 2px; }\n"
-                        "QScrollBar::handle:vertical { background: %1; border-radius: 3px; min-height: 40px; margin: 0 1px; }\n"
-                        "QScrollBar::handle:vertical:hover, QScrollBar::handle:vertical:pressed { background: %2; margin: 0; }\n"
-                        "QScrollBar:horizontal { background: transparent; height: 10px; margin: 2px 4px 2px 4px; }\n"
-                        "QScrollBar::handle:horizontal { background: %1; border-radius: 3px; min-width: 40px; margin: 1px 0; }\n"
-                        "QScrollBar::handle:horizontal:hover { background: %2; margin: 0; }\n"
-                        "QScrollBar::add-line, QScrollBar::sub-line, QScrollBar::add-page, QScrollBar::sub-page { background: none; border: none; width: 0; height: 0; }\n")
-             .arg(css(p.borderStrong), css(p.text3));
-    s += QStringLiteral("QLineEdit { background: %1; color: %2; border: none; border-radius: 8px; padding: 0 12px; min-height: 32px; selection-background-color: %3; }\n"
-                        "QLineEdit[framed=\"true\"] { border: 1px solid %4; }\n"
-                        "QLineEdit[framed=\"true\"]:hover { border: 1px solid %6; }\n"
-                        "QLineEdit[framed=\"true\"]:focus { border: 1px solid %5; }\n")
-             .arg(css(p.well), css(p.text), css(p.accentSoft), css(p.borderStrong), css(p.accent), css(withAlpha(p.text3, 0.7)));
-    s += QStringLiteral("QMenu { background: %1; color: %2; border: 1px solid %3; border-radius: 12px; padding: 4px; }\n"
-                        "QMenu::item { padding: 8px 28px 8px 12px; border-radius: 8px; }\n"
-                        "QMenu::item:selected { background: %4; }\n"
-                        "QMenu::item:disabled { color: %5; }\n"
-                        "QMenu::separator { height: 1px; background: %3; margin: 4px 8px; }\n")
-             .arg(css(p.surface), css(p.text), css(p.borderStrong), css(p.raised), css(p.text3));
-    s += QStringLiteral("QComboBoxPrivateContainer { background: transparent; border: none; }\n");
-    // `Label`'s text colour per role (its `xsRole` property): one sheet for every label
-    for (int role = 0; role <= int(Role::HudText2); ++role) {
-        const QColor c = color(Role(role));
-        s += QStringLiteral("QLabel[xsRole=\"%1\"] { color: rgba(%2, %3, %4, %5); }\n").arg(role).arg(c.red()).arg(c.green()).arg(c.blue()).arg(c.alpha());
-    }
-    s += QStringLiteral("QComboBox { background: %1; color: %2; border: 1px solid %3; border-radius: 8px; padding: 0 12px; min-height: 32px; }\n"
-                        "QComboBox QAbstractItemView { background: %4; color: %2; border: 1px solid %3; border-radius: 12px; padding: 4px; selection-background-color: %5; selection-color: %2; outline: none; }\n"
-                        "QComboBox QAbstractItemView::item { min-height: 32px; padding: 0 8px; border-radius: 8px; }\n"
-                        "QComboBox QAbstractItemView::item:hover { background: %5; }\n")
-             .arg(css(p.well), css(p.text), css(p.borderStrong), css(p.surface), css(p.raised));
-    s += QStringLiteral("QTableView, QListView, QTreeView { background: transparent; color: %1; border: none; gridline-color: %2; selection-background-color: %3; selection-color: %1; }\n"
-                        "QHeaderView::section { background: transparent; color: %4; border: none; border-bottom: 1px solid %2; padding: 8px 0; }\n")
-             .arg(css(p.text), css(p.divider), css(p.raised), css(p.text3));
-    // radio indicators: the style's own ring was a near-black circle on the dark cards
-    s += QStringLiteral("QRadioButton { spacing: 8px; }\n"
-                        "QRadioButton::indicator { width: 12px; height: 12px; border-radius: 8px; border: 2px solid %1; background: %2; }\n"
-                        "QRadioButton::indicator:hover { border-color: %3; }\n"
-                        "QRadioButton::indicator:checked { border: 5px solid %4; background: %5; width: 6px; height: 6px; }\n")
-             .arg(css(p.text3), css(p.surface), css(p.text2), css(p.accent), css(p.onAccent));
-    s += QStringLiteral("QPlainTextEdit, QTextEdit { background: %1; color: %2; border: 1px solid %3; border-radius: 12px; padding: 4px; selection-background-color: %4; }\n"
-                        "QPlainTextEdit:focus, QTextEdit:focus { border: 1px solid %5; }\n")
-             .arg(css(p.well), css(p.text), css(p.borderStrong), css(p.accentSoft), css(withAlpha(p.accent, 0.8)));
-    return s;
+    // The same text in both themes: every colour is a palette slot (`refresh` fills them), so a
+    // theme switch changes the palette only. A new sheet re-styled every widget of every page,
+    // shown or not: 1.1 s of a frozen window on each switch.
+    // Slots: text/window-text text, base surface, alternate-base raised, button well,
+    // placeholder-text text3, bright-text text2, mid borderStrong, midlight divider,
+    // highlight accent, highlighted-text onAccent, link-visited accentSoft.
+    return QStringLiteral(
+        "QToolTip { background: palette(alternate-base); color: palette(text); border: 1px solid palette(mid); border-radius: 8px; padding: 4px 8px; }\n"
+        "QScrollArea, QScrollArea > QWidget > QWidget#scrollContents { background: transparent; border: none; }\n"
+        "QScrollBar:vertical { background: transparent; width: 10px; margin: 4px 2px 4px 2px; }\n"
+        "QScrollBar::handle:vertical { background: palette(mid); border-radius: 3px; min-height: 40px; margin: 0 1px; }\n"
+        "QScrollBar::handle:vertical:hover, QScrollBar::handle:vertical:pressed { background: palette(placeholder-text); margin: 0; }\n"
+        "QScrollBar:horizontal { background: transparent; height: 10px; margin: 2px 4px 2px 4px; }\n"
+        "QScrollBar::handle:horizontal { background: palette(mid); border-radius: 3px; min-width: 40px; margin: 1px 0; }\n"
+        "QScrollBar::handle:horizontal:hover { background: palette(placeholder-text); margin: 0; }\n"
+        "QScrollBar::add-line, QScrollBar::sub-line, QScrollBar::add-page, QScrollBar::sub-page { background: none; border: none; width: 0; height: 0; }\n"
+        "QLineEdit { background: palette(button); color: palette(text); border: none; border-radius: 8px; padding: 0 12px; min-height: 32px; selection-background-color: palette(link-visited); }\n"
+        "QLineEdit[framed=\"true\"] { border: 1px solid palette(mid); }\n"
+        "QLineEdit[framed=\"true\"]:hover { border: 1px solid palette(placeholder-text); }\n"
+        "QMenu { background: palette(base); color: palette(text); border: 1px solid palette(mid); border-radius: 12px; padding: 4px; }\n"
+        "QMenu::item { padding: 8px 28px 8px 12px; border-radius: 8px; }\n"
+        "QMenu::item:selected { background: palette(alternate-base); }\n"
+        "QMenu::item:disabled { color: palette(placeholder-text); }\n"
+        "QMenu::separator { height: 1px; background: palette(mid); margin: 4px 8px; }\n"
+        "QComboBoxPrivateContainer { border: none; background: palette(base); }\n"
+        "QComboBox { combobox-popup: 0; background: palette(button); color: palette(text); border: none; border-radius: 8px; padding: 0 12px; min-height: 32px; }\n"
+        "QComboBox:hover { background: palette(alternate-base); }\n"
+        "QComboBox QAbstractItemView { background: palette(base); color: palette(text); border: none; border-radius: 0px; padding: 4px; selection-background-color: palette(alternate-base); selection-color: palette(text); outline: none; }\n"
+        "QComboBox QAbstractItemView::item { min-height: 32px; padding: 0 8px; border-radius: 8px; }\n"
+        "QComboBox QAbstractItemView::item:hover { background: palette(alternate-base); }\n"
+        "QTableView, QListView, QTreeView { background: transparent; color: palette(text); border: none; gridline-color: palette(midlight); selection-background-color: palette(alternate-base); selection-color: palette(text); }\n"
+        "QHeaderView::section { background: transparent; color: palette(placeholder-text); border: none; border-bottom: 1px solid palette(midlight); padding: 8px 0; }\n"
+        "QRadioButton { spacing: 8px; }\n"
+        "QRadioButton::indicator { width: 12px; height: 12px; border-radius: 8px; border: 2px solid palette(placeholder-text); background: palette(base); }\n"
+        "QRadioButton::indicator:hover { border-color: palette(bright-text); }\n"
+        "QRadioButton::indicator:checked { border: 5px solid palette(highlight); background: palette(highlighted-text); width: 6px; height: 6px; }\n"
+        "QPlainTextEdit, QTextEdit { background: palette(button); color: palette(text); border: 1px solid palette(mid); border-radius: 12px; padding: 4px; selection-background-color: palette(link-visited); }\n");
 }

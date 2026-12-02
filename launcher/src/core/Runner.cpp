@@ -274,14 +274,13 @@ QList<RunnerSpec> build()
     // window lives on its own thread and its keyboard input is gated on that window being in front).
     RunnerSpec x;
     x.id = QLatin1String(XSEmuCore);
-    x.name = QStringLiteral("XSEmu Core");
-    x.summary = QStringLiteral("Built in. VIctory-NVIDIA %1, with XSEmu's own work on top.").arg(QString::fromLatin1(Runners::kCoreBaseTag));
+    x.name = QStringLiteral("XSEmu Core (Improved)");
+    x.summary = QStringLiteral("Built in. Direct-to-GPU shaders, DLSS and frame generation, with this build's fixes. The default.");
     x.repo = QStringLiteral("zortos293/xsemu");
-    x.author = QStringLiteral("XSEmu, on VIctory-NVIDIA");
+    x.author = QStringLiteral("XSEmu");
     x.licence = QStringLiteral("GPL-3.0-or-later");
-    x.note = QStringLiteral("Its base is VIctory-NVIDIA %1, unmodified (UPSTREAM.md, \"The XSEmu Core\"). "
-                            "Starts as Series S. On Windows 10 its first start offers Microsoft's newer Direct3D 12 runtime; "
-                            "DLSS, frame generation and the other switches are in its own F1 menu.").arg(QString::fromLatin1(Runners::kCoreBaseTag));
+    x.note = QStringLiteral("Starts as Series S. On Windows 10 its first start offers Microsoft's newer Direct3D 12 runtime; "
+                            "DLSS, frame generation and the other switches are in its own F1 menu.");
     x.windowsOnly = true;
     x.install = RunnerSpec::Install::Bundled;
     x.executable = QStringLiteral("XSEmuCore.exe");
@@ -311,7 +310,6 @@ QList<RunnerSpec> build()
     x.stop = RunnerSpec::Stop::CloseWindow;
     x.stopGraceMs = 10000;
     x.embed = RunnerSpec::Embed::Docked;
-    list << x;
 
     // The legacy Core: the XCL-based emulator in crates/xcl, the one the launcher has always run. It
     // speaks the launcher's own protocol (run, --control-pipe, --progress-json), so it keeps the
@@ -319,17 +317,18 @@ QList<RunnerSpec> build()
     RunnerSpec legacy;
     legacy.id = QLatin1String(XSEmuLegacy);
     legacy.name = QStringLiteral("XSEmu Core (legacy)");
-    legacy.summary = QStringLiteral("Built in. The XCL-based Core, kept as the fallback.");
+    legacy.summary = QStringLiteral("Built in. The XCL-based Core with this build's fixes, kept as the fallback.");
     legacy.repo = QStringLiteral("zortos293/xsemu");
     legacy.licence = QStringLiteral("GPL-3.0-or-later");
-    legacy.note = QStringLiteral("The XCL-based Core (crates/xcl), which the launcher has always run. Its saves, its xcl.toml and the XCL_* variables belong to it; XSEmu Core keeps its own.");
+    legacy.note = QStringLiteral("The XCL-based Core (crates/xcl), which the launcher has always run, with this build's fixes. Its saves, its xcl.toml and the XCL_* variables belong to it; XSEmu Core (Improved) keeps its own.");
     legacy.install = RunnerSpec::Install::BuiltIn;
     legacy.precacheMethod = QStringLiteral("Built-in warm-up");
     legacy.stop = RunnerSpec::Stop::ControlPipe;
     legacy.embed = RunnerSpec::Embed::HostHandle;
     legacy.canPause = true;
     legacy.canOverlay = true;
-    list << legacy;
+    // the default first, the XCL-based fallback after it
+    list << x << legacy;
 
     // Third-party runners, read from each repository at the pinned commit or release. Both VIctory
     // forks publish no releases: they are built on this PC from the pinned commit (we never
@@ -1320,9 +1319,8 @@ const RunnerSpec* find(const QString& id)
 
 const char* defaultRunnerId()
 {
-    // The Core the launcher carries: the XSEmu Core built from core/ when its program is there, and
-    // the legacy Core otherwise (an older bundle, a build with no Core beside it, and every Linux
-    // build: the bundled Core is a Windows program). A player's stored choice always wins over this.
+    // The improved Core (core/, core\XSEmuCore.exe) when its program is beside the launcher; the
+    // XCL-based Core, the fallback, otherwise. A player's stored choice always wins over this.
     if (const RunnerSpec* bundled = find(QString::fromLatin1(XSEmuCore)); bundled && QFileInfo::exists(bundled->bundledProgram()))
         return XSEmuCore;
     return XSEmuLegacy;

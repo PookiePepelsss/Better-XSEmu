@@ -2527,32 +2527,71 @@ impl Staging {
         DETILED[1].fetch_add(size as u64, Relaxed);
         DETILED[2].fetch_add(1, Relaxed);
         let _timed = DetileTimed(started);
-        for (i, (footprint, &rows)) in self.footprints.iter().zip(&self.rows).enumerate() {
-            let (mip, slice) = self.part(i);
-            let f = footprint.Footprint;
-            let pitch = f.RowPitch as usize;
-            // The last row of the last subresource is not padded to its pitch
-            // (VIctory 4fc9d70): to the end of the buffer at most, where a
-            // block of the pool goes on with another texture's.
-            let len = (pitch * rows as usize * f.Depth as usize)
-                .min(self.bytes.saturating_sub(footprint.Offset) as usize);
-            // SAFETY: the subresource's part of the mapped staging buffer.
-            let linear = unsafe {
-                std::slice::from_raw_parts_mut(self.data.add(footprint.Offset as usize), len)
-            };
-            if mip < 32 && held & (1 << mip) == 0 {
-                // Not the title's: zeros, not what lies in that memory.
-                linear.fill(0);
-                continue;
+        // Each subresource's place in the staging buffer: (mip, slice, offset, length, pitch, rows).
+        let parts: Vec<(u32, u32, usize, usize, usize, usize)> = self
+            .footprints
+            .iter()
+            .zip(&self.rows)
+            .enumerate()
+            .map(|(i, (footprint, &rows))| {
+                let (mip, slice) = self.part(i);
+                let f = footprint.Footprint;
+                let pitch = f.RowPitch as usize;
+                // The last row of the last subresource is not padded to its pitch
+                // (VIctory 4fc9d70): to the end of the buffer at most, where a
+                // block of the pool goes on with another texture's.
+                let len = (pitch * rows as usize * f.Depth as usize)
+                    .min(self.bytes.saturating_sub(footprint.Offset) as usize);
+                (mip, slice, footprint.Offset as usize, len, pitch, rows as usize)
+            })
+            .collect();
+        let (layout, data) = (&self.layout, self.data as usize);
+        // A run of subresources in order; a refused one ends its run, as it ended the loop.
+        let run = |parts: &[(u32, u32, usize, usize, usize, usize)]| {
+            for &(mip, slice, offset, len, pitch, rows) in parts {
+                // SAFETY: the subresource's part of the mapped staging buffer; the parts of
+                // one texture's footprints do not overlap.
+                let linear = unsafe { std::slice::from_raw_parts_mut((data as *mut u8).add(offset), len) };
+                if mip < 32 && held & (1 << mip) == 0 {
+                    // Not the title's: zeros, not what lies in that memory.
+                    linear.fill(0);
+                    continue;
+                }
+                if let Err(e) = layout.detile(tiled, mip, slice, linear, pitch, pitch * rows) {
+                    tracing::warn!(?e, mip, slice, "texture not detiled");
+                    return;
+                }
             }
-            if let Err(e) =
-                self.layout
-                    .detile(tiled, mip, slice, linear, pitch, pitch * rows as usize)
-            {
-                tracing::warn!(?e, mip, slice, "texture not detiled");
-                return;
+        };
+        // A large texture of several subresources (arrays, cubes, mips) on a few threads: the
+        // same bytes in the same places, each thread on parts of its own.
+        let threads = if size >= 1 << 20 && parts.len() > 1 {
+            std::thread::available_parallelism().map_or(1, |n| n.get() / 4).clamp(1, 4).min(parts.len())
+        } else {
+            1
+        };
+        if threads == 1 {
+            run(&parts);
+            return;
+        }
+        // shares of about equal bytes, in order
+        let total: usize = parts.iter().map(|p| p.3).sum();
+        let mut shares = Vec::with_capacity(threads);
+        let (mut start, mut sum) = (0, 0);
+        for (i, part) in parts.iter().enumerate() {
+            sum += part.3;
+            if sum * threads >= total * (shares.len() + 1) && shares.len() + 1 < threads {
+                shares.push(&parts[start..=i]);
+                start = i + 1;
             }
         }
+        shares.push(&parts[start..]);
+        std::thread::scope(|s| {
+            for share in &shares[1..] {
+                s.spawn(|| run(share));
+            }
+            run(shares[0]);
+        });
     }
 }
 

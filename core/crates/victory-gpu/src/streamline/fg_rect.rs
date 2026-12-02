@@ -32,6 +32,8 @@ const SCAN_PERCENT: u32 = 30;
 /// Rows of difference two detections may have and still be the same.
 const TOLERANCE: u32 = 2;
 const SLOTS: usize = 3;
+/// Frames a replaced resource is held for: well past the [`SLOTS`] frames a list can still read it.
+const KEEP_FRAMES: u64 = 8;
 
 /// Rows `top..bottom` of the display (bottom not included).
 pub(crate) type Band = (u32, u32);
@@ -250,8 +252,9 @@ pub(crate) struct Bars {
     clear: bool,
     hysteresis: Hysteresis,
     slots: Vec<Slot>,
-    /// Resources replaced while a list may still use them.
-    kept: Vec<ID3D12Resource>,
+    /// Resources replaced while a list may still use them, with the frame they were replaced on:
+    /// let go [`KEEP_FRAMES`] frames later (a slot is reused after [`SLOTS`]), not at the end.
+    kept: Vec<(u64, ID3D12Resource)>,
     zero: Option<(ID3D12Resource, u64)>,
     frame: u64,
     /// The band last given, and the one last logged.
@@ -402,13 +405,15 @@ impl Bars {
             let fresh = Slot { buffer, size, layout: None };
             if index < self.slots.len() {
                 let old = std::mem::replace(&mut self.slots[index], fresh);
-                self.kept.push(old.buffer);
+                self.kept.push((self.frame, old.buffer));
             } else {
                 self.slots.resize_with(index, || Slot { buffer: fresh.buffer.clone(), size: 0, layout: None });
                 self.slots.push(fresh);
             }
         }
         self.frame += 1;
+        let frame = self.frame;
+        self.kept.retain(|(at, _)| frame - at <= KEEP_FRAMES);
         let slot = &mut self.slots[index];
         let barriers = |a: &ID3D12Resource, s: u32, before: bool| {
             let (from, to) = (D3D12_RESOURCE_STATES(s as i32), D3D12_RESOURCE_STATE_COPY_SOURCE);
@@ -475,7 +480,7 @@ impl Bars {
             let need = pitch * u64::from(rows);
             if self.zero.as_ref().is_none_or(|(_, size)| *size < need) {
                 if let Some((old, _)) = self.zero.take() {
-                    self.kept.push(old);
+                    self.kept.push((self.frame, old));
                 }
                 self.zero = host.upload_buffer(need).map(|(buffer, _)| (buffer, need));
             }
