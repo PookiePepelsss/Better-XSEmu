@@ -223,13 +223,6 @@ pub(crate) fn is_kept() -> bool {
     KEPT.load(std::sync::atomic::Ordering::Acquire)
 }
 
-/// Snapshot of the current `ahead` page ranges into a reusable buffer so
-/// batched `nothing_new_with` checks avoid locking [`JOURNAL`] or allocating.
-pub(crate) fn ahead_snapshot_into(out: &mut Vec<(usize, usize)>) {
-    out.clear();
-    out.extend_from_slice(&journal().ahead);
-}
-
 /// 3-level lock-free page-write epoch table mirroring [`Journal::written`] for 128 TiB of 64 KiB pages.
 /// Level 0: 32,768 × 4 GiB; Level 1: 64 × 64 MiB; Level 2: 1,024 × 64 KiB.
 struct PageEpochs([std::sync::atomic::AtomicPtr<EpochMid>; PageEpochs::L0_LEN]);
