@@ -57,6 +57,7 @@ private slots:
     void aCompactButtonKeepsItsLabelInTheTooltip();
     void qualityPresetsShowAndApply();
     void shippedDesignSurfaces();
+    void ps5GamePageShowsOnlyItsRunner();
     void longHeroNameKeepsItsActionsInside();
     void qualityPresetsOffWithoutCore();
     void runnerChoicesArePerGame();
@@ -583,6 +584,40 @@ void TestInGame::shippedDesignSurfaces()
     m_s->settings.setGameOverride(garden.titleId(), QStringLiteral("runner"), QStringLiteral("victory-nvidia"));
     QTRY_VERIFY_WITH_TIMEOUT(m_w->gameDetailsPage()->findChild<QWidget*>(QStringLiteral("runnerSettingsCard"))->isVisibleTo(m_w->gameDetailsPage()), 5000);
     QVERIFY(m_w->gameDetailsPage()->findChild<SegmentedControl*>(QStringLiteral("runnerSetting-fps")));
+}
+
+// A PS5 dump runs with KytyPS5 only: its page lists PS5 runners, and the Xbox-only cards are gone
+void TestInGame::ps5GamePageShowsOnlyItsRunner()
+{
+    const QString folder = m_dir->filePath(QStringLiteral("ps5/PPSA01234-app"));
+    QVERIFY(QDir().mkpath(folder + QStringLiteral("/sce_sys")));
+    QFile eboot(folder + QStringLiteral("/eboot.bin"));
+    QVERIFY(eboot.open(QIODevice::WriteOnly));
+    eboot.close();
+    QFile param(folder + QStringLiteral("/sce_sys/param.json"));
+    QVERIFY(param.open(QIODevice::WriteOnly));
+    param.write(R"({"titleId": "PPSA01234", "localizedParameters": {"defaultLanguage": "en-US", "en-US": {"titleName": "Test PS5 Title"}}})");
+    param.close();
+    m_s->settings.setGameFolders({m_fixtures.filePath(QStringLiteral("games")), m_dir->filePath(QStringLiteral("ps5"))});
+    m_s->library.rescanNow();
+    Game ps5;
+    for (const Game& g : m_s->library.games())
+        if (g.ps5)
+            ps5 = g;
+    QVERIFY(ps5.isValid());
+    // an Xbox runner saved for it is never what it starts with
+    m_s->settings.setGameOverride(ps5.titleId(), QStringLiteral("runner"), QStringLiteral("victory-nvidia"));
+    QCOMPARE(m_s->emulator.runnerFor(ps5).id, QString::fromLatin1(Runners::KytyPS5));
+
+    m_w->showGameDetails(ps5);
+    QApplication::processEvents();
+    GameDetailsPage* page = m_w->gameDetailsPage();
+    QVERIFY(!page->findChild<QWidget*>(QStringLiteral("cacheCard"))->isVisibleTo(page));
+    QTRY_VERIFY_WITH_TIMEOUT(page->findChild<QWidget*>(QStringLiteral("runnerSettingsCard"))->isVisibleTo(page), 5000);
+    page->runsWith()->openPicker();
+    QVERIFY(m_w->findChild<QWidget*>(QStringLiteral("runsWith-kytyps5")));
+    QVERIFY(!m_w->findChild<QWidget*>(QStringLiteral("runsWith-victory-nvidia")));
+    QTest::keyClick(m_w.get(), Qt::Key_Escape);
 }
 
 void TestInGame::qualityPresetsShowAndApply()

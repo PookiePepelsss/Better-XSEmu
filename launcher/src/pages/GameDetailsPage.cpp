@@ -1055,8 +1055,10 @@ void GameDetailsPage::refreshOverrides()
     m_overrides->setVisible(!m_game.ps5);
     m_profileCard->setVisible(!m_game.ps5);
     m_cacheCard->setVisible(!m_game.ps5);
-    if (m_game.ps5)
+    if (m_game.ps5) {
+        refreshRunnerSettings(m_s.emulator.runnerFor(m_game));
         return;
+    }
     const QString id = m_game.titleId();
     const QString deviceDefault = m_s.settings.defaultDeviceType();
     const bool defaultIsS = deviceDefault != QLatin1String("anaconda");
