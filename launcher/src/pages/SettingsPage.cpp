@@ -65,8 +65,7 @@ SettingsPage::SettingsPage(Services& services, QWidget* parent)
         connect(item, &QAbstractButton::clicked, this, [this, i] { showSection(Section(i)); });
     }
     const QList<QPair<QString, QList<Section>>> groups = {
-        {QStringLiteral("Play"), {Section::Console, Section::Graphics, Section::Input, Section::Overlay}},
-        {QStringLiteral("Emulation"), {Section::Shaders, Section::RunProfile, Section::Network}},
+        {QStringLiteral("Play"), {Section::Graphics, Section::Input, Section::Overlay}},
         {QStringLiteral("Launcher"), {Section::GameFolders, Section::Logs, Section::Updates, Section::About}},
     };
     for (const auto& [caption, sections] : groups) {
@@ -76,9 +75,15 @@ SettingsPage::SettingsPage(Services& services, QWidget* parent)
         for (Section sec : sections)
             nv->addWidget(m_nav[int(sec)]);
     }
+    // Console, Shaders, Run profile and Network set up the legacy Core, which XSEmu Nova replaced: their
+    // pages stay built (the screenshot lever and the tests open them) but have no place in the list
+    for (Section hidden : {Section::Console, Section::Shaders, Section::RunProfile, Section::Network}) {
+        nv->addWidget(m_nav[int(hidden)]);
+        m_nav[int(hidden)]->hide();
+    }
     new NavHighlight(group, nav);
     nv->addStretch(1);
-    auto* footer = new Label(QStringLiteral("Changes save as you make them. Console and graphics changes apply on the next launch."),
+    auto* footer = new Label(QStringLiteral("Changes save as you make them. Graphics changes apply on the next launch."),
                              Label::Style::Caption, Theme::Role::Text3);
     footer->setWordWrap(true);
     footer->setContentsMargins(12, 0, 12, 4);
@@ -101,7 +106,7 @@ SettingsPage::SettingsPage(Services& services, QWidget* parent)
         m_stack->addWidget(scroll);
     }
     row->addWidget(m_stack, 1);
-    showSection(Section::Console);
+    showSection(Section::Graphics);
 }
 
 void SettingsPage::showSection(Section section)

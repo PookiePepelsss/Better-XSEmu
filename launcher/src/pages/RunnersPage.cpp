@@ -557,13 +557,11 @@ RunnersPage::RunnersPage(Services& services, QWidget* parent)
     m_toolRow->hide();
     page.content->addWidget(m_toolRow);
     connect(m_toolCheck, &Button::clicked, this, [this] {
-        m_toolCheck->setEnabled(false);
-        m_toolCheck->setText(QStringLiteral("Checking"));
+        m_toolCheck->setEnabled(false); // the label stays; the disabled button is the busy sign
         m_s.toolchains.check(toolsNeeded());
     });
     connect(&m_s.toolchains, &Toolchains::changed, this, [this] {
         m_toolCheck->setEnabled(true);
-        m_toolCheck->setText(QStringLiteral("Check again"));
         refreshToolchains();
     });
     refreshToolchains();
@@ -610,7 +608,6 @@ RunnersPage::RunnersPage(Services& services, QWidget* parent)
             installed = installed || (!runner->shipsWithLauncher() && m_s.runners.hasInstall(runner->id));
         const bool checking = updates.checking();
         check->setEnabled(!checking && installed);
-        check->setText(checking ? QStringLiteral("Checking") : QStringLiteral("Check for updates"));
         const QDateTime at = updates.checkedAt().toLocalTime();
         if (updates.failed()) {
             const QString ago = at.isValid() ? Format::ago(at) : QString();

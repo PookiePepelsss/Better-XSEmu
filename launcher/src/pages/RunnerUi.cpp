@@ -81,7 +81,7 @@ void updatePrecacheBadge(Badge* badge, const RunnerSpec& spec, bool coreWarmupEn
     badge->setText(text);
     // quiet when it works (most runners), coloured only for the one that cannot precache
     badge->setTone(supported && !coreDisabled ? Theme::Tone::Neutral : Theme::Tone::Warning);
-    badge->setToolTip(coreDisabled ? QStringLiteral("The XSEmu Core warm-up is turned off in this build.")
+    badge->setToolTip(coreDisabled ? QStringLiteral("The XSEmu Nova warm-up is turned off in this build.")
                                    : supported ? spec.precacheNote : spec.precacheUnsupportedReason());
 }
 

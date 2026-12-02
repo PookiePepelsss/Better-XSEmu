@@ -718,7 +718,7 @@ void TestRunnerUpdate::theRunnersPageOffersUpdatesAndChecksOnAClick()
     QTest::mouseClick(check, Qt::LeftButton);
     // the page shows the pass from its first moment, not only once an answer arrives
     QVERIFY(s.runners.updates().checking());
-    QCOMPARE(check->text(), QStringLiteral("Checking"));
+    QCOMPARE(check->text(), QStringLiteral("Check for updates")); // the label stays; disabled is the busy sign
     QVERIFY(!check->isEnabled());
     QVERIFY(done.wait(15000));
     QApplication::processEvents();
@@ -865,8 +865,8 @@ void TestRunnerUpdate::theCardPicksAVersionAndRollsBack()
     QVERIFY(pick && pick->isVisibleTo(picker));
     QTest::mouseClick(pick, Qt::LeftButton);
     QApplication::processEvents();
-    QPointer<Dialog> confirm = w.findChild<Dialog*>(QStringLiteral("confirmVersion"));
-    QVERIFY(confirm && confirm->isVisible());
+    QPointer<Dialog> confirm;
+    QTRY_VERIFY((confirm = w.findChild<Dialog*>(QStringLiteral("confirmVersion"))) && confirm->isVisible()); // it opens on the next pass
     QVERIFY2(anyContains(shown(confirm), QStringLiteral("Verified")), qPrintable(shown(confirm).join(QLatin1Char('|'))));
     QVERIFY(s.runners.busyId().isEmpty()); // the click only asked
     QSignalSpy installed(&s.runners, &RunnerManager::installFinished);

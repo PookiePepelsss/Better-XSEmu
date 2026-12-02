@@ -275,7 +275,7 @@ void TestInGame::xsemuWarmupIsOff()
 
     QString error;
     QVERIFY(!m_s->warmup.start(false, garden, &error));
-    QCOMPARE(error, QStringLiteral("The XSEmu Core warm-up is turned off in this build."));
+    QCOMPARE(error, QStringLiteral("The XSEmu Nova warm-up is turned off in this build."));
     QVERIFY(m_s->gate.isFree());
     QCOMPARE(m_s->warmup.state(), WarmupController::State::Idle);
 
@@ -311,7 +311,7 @@ void TestInGame::xsemuWarmupIsOff()
     }
     QVERIFY(warmupPage);
     const QString page = visibleText(warmupPage);
-    QVERIFY2(page.contains(QLatin1String("The XSEmu Core warm-up is turned off in this build.")), qPrintable(page));
+    QVERIFY2(page.contains(QLatin1String("The XSEmu Nova warm-up is turned off in this build.")), qPrintable(page));
     QVERIFY2(!page.contains(QLatin1String("Start warm-up")) && !page.contains(QLatin1String("Warm up ")) && !page.contains(QLatin1String("Retry")), qPrintable(page));
 
     m_s->settings.setXsemuWarmup(true);
@@ -367,7 +367,7 @@ void TestInGame::warmupFailureOffersContinueAndPlay()
     const QString page = labels.join(QLatin1Char('\n'));
     // a crash has no done line, so the card says where it stopped rather than claiming a total
     QVERIFY2(page.contains(QLatin1String("stopped in bound pipelines at 2,180 of 3,120")), qPrintable(page));
-    QVERIFY2(page.contains(QLatin1String("XSEmu Core exited with code 3")), qPrintable(page));
+    QVERIFY2(page.contains(QLatin1String("XSEmu Nova exited with code 3")), qPrintable(page));
     QVERIFY2(page.contains(QLatin1String("Continue goes on from where this pass stopped")), qPrintable(page));
     // Continue, Play and a full pass are all offered, and nothing is stuck: no Cancel, no running bar
     QVERIFY2(shown.contains(QStringLiteral("Continue")), qPrintable(shown.join(QLatin1Char('|'))));
@@ -697,8 +697,7 @@ void TestInGame::qualityPresetsOffWithoutCore()
         if (seg->items().contains(QStringLiteral("Quality")))
             preset = seg;
     }
-    QVERIFY2(preset, "Game details has a quality preset row");
-    QVERIFY2(!preset->isEnabled(), "the row stays off until Core reads the switches");
+    QVERIFY2(!preset, "no quality preset row until Nova reads the switches");
     QVERIFY(!LaunchConfig::qualityPreset(m_s->settings, id));
     QVERIFY(!LaunchConfig::runEnvironment(QProcessEnvironment(), m_s->settings, id).contains(QStringLiteral("XCL_UPSCALER")));
     QVERIFY(!LaunchConfig::titleValues(m_s->settings, id).contains(QStringLiteral("title_memory_mb")));

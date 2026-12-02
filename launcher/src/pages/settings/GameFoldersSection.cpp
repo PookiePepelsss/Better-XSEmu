@@ -114,9 +114,9 @@ QWidget* SettingsSections::gameFolders(Services& s, std::function<void()> addFol
             name->setFont(Theme::mono(12));
             text->addWidget(name);
             const bool exists = QDir(folder).exists();
-            const QString when = s.library.isScanning() ? QStringLiteral("scanning…") : QStringLiteral("scanned %1").arg(Format::ago(*scannedAt));
+            const QString when = QStringLiteral("scanned %1").arg(Format::ago(*scannedAt));
             const QString facts = !exists ? QStringLiteral("folder not found")
-                                : count == 0 ? QStringLiteral("0 games · no MicrosoftGame.config found")
+                                : count == 0 ? QStringLiteral("0 games · no MicrosoftGame.config or PS5 eboot.bin found")
                                              : QStringLiteral("%1 · %2").arg(count == 1 ? QStringLiteral("1 game") : QStringLiteral("%1 games").arg(count), when);
             text->addWidget(new Label(facts, Label::Style::Caption, count == 0 ? Theme::Role::Warning : Theme::Role::Text3));
             h->addLayout(text, 1);

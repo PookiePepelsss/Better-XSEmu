@@ -912,7 +912,7 @@ void GameDetailsPage::refresh()
                           : runner.speaksCoreProtocol() ? QString()
                                                         : QStringLiteral("Pre-cache with %1").arg(runner.name));
     if (held) {
-        stateText = tooOld ? QStringLiteral("XSEmu Core build too old") : QStringLiteral("Emulator busy");
+        stateText = tooOld ? QStringLiteral("XSEmu Nova build too old") : QStringLiteral("Emulator busy");
         tone = tooOld ? Theme::Tone::Danger : Theme::Tone::Warning;
     }
     m_state->setText(stateText);
@@ -1062,7 +1062,9 @@ void GameDetailsPage::refreshOverrides()
     const QString id = m_game.titleId();
     const QString deviceDefault = m_s.settings.defaultDeviceType();
     const bool defaultIsS = deviceDefault != QLatin1String("anaconda");
-    const QList<OverrideSpec> specs = {
+    // only what reaches XSEmu Nova: its console pin, Start in, the overlay and keyboard and mouse (the
+    // display mode, raytracing, mouse speed and log level went to the legacy Core's xcl.toml)
+    QList<OverrideSpec> specs = {
         {QStringLiteral("device_type"), QStringLiteral("Console"),
          {defaultIsS ? QStringLiteral("Default (S)") : QStringLiteral("Default (X)"), QStringLiteral("Series S"), QStringLiteral("Series X")},
          {QVariant(), QStringLiteral("lockhart"), QStringLiteral("anaconda")}, deviceDefault},
@@ -1071,24 +1073,12 @@ void GameDetailsPage::refreshOverrides()
          m_s.settings.startFullscreen() ? QStringLiteral("fullscreen") : QStringLiteral("window"), true},
         {QStringLiteral("overlay"), QStringLiteral("Overlay"), {QStringLiteral("Default"), QStringLiteral("On"), QStringLiteral("Off")},
          {QVariant(), true, false}, m_s.settings.overlayDefault(), true},
-        {QStringLiteral("lowLatency"), QStringLiteral("Low latency"), {QStringLiteral("Default"), QStringLiteral("On"), QStringLiteral("Off")},
-         {QVariant(), true, false}, {}, true, false},
-        {QStringLiteral("display_mode"), QStringLiteral("Display mode"),
-         {QStringLiteral("Default"), QStringLiteral("720p"), QStringLiteral("1080p"), QStringLiteral("1440p"), QStringLiteral("4K")},
-         {QVariant(), QStringLiteral("1280x720"), QStringLiteral("1920x1080"), QStringLiteral("2560x1440"), QStringLiteral("3840x2160")}, QStringLiteral("auto")},
-        {QStringLiteral("raytracing"), QStringLiteral("Raytracing"),
-         {QStringLiteral("Default"), QStringLiteral("Tier 1.1"), QStringLiteral("Tier 1.0"), QStringLiteral("Off")},
-         {QVariant(), QStringLiteral("tier1_1"), QStringLiteral("tier1_0"), QStringLiteral("off")}, QStringLiteral("auto")},
         {QStringLiteral("qualityPreset"), QStringLiteral("Quality preset"), qualityPresetLabels(), qualityPresetValues(), {}, true, GraphicsPreset::supported()},
         {QStringLiteral("keyboard_mouse"), QStringLiteral("Keyboard & mouse"), {QStringLiteral("Default"), QStringLiteral("On"), QStringLiteral("Off")},
          {QVariant(), true, false}, true},
-        {QStringLiteral("mouse_sensitivity"), QStringLiteral("Mouse speed"),
-         {QStringLiteral("Default"), QStringLiteral("0.5×"), QStringLiteral("1.5×"), QStringLiteral("2×")},
-         {QVariant(), 0.5, 1.5, 2.0}, 1.0},
-        {QStringLiteral("log_level"), QStringLiteral("Log level"),
-         {QStringLiteral("Default"), QStringLiteral("Warn"), QStringLiteral("Debug"), QStringLiteral("Trace")},
-         {QVariant(), QStringLiteral("warn"), QStringLiteral("debug"), QStringLiteral("trace")}, QStringLiteral("info")},
     };
+    // a choice this build can't apply has no row (the quality preset until Nova reads its switches)
+    specs.removeIf([](const OverrideSpec& spec) { return !spec.backed; });
     // every per-game choice lives in AppSettings::gameOverrides: LaunchConfig::prepareTitle writes the
     // xcl.toml keys from there into the title's xcl.toml when the game starts, and the runner the game
     // runs with reads its own choices from the same map
@@ -1124,7 +1114,7 @@ void GameDetailsPage::refreshOverrides()
             Label* note = nullptr;
             if (!spec.backed) {
                 seg->setEnabled(false);
-                note = new Label(QStringLiteral("Not in this XSEmu Core build yet"), Label::Style::Caption, Theme::Role::Text3);
+                note = new Label(QStringLiteral("Not in this XSEmu Nova build yet"), Label::Style::Caption, Theme::Role::Text3);
             } else if (spec.key == QLatin1String("qualityPreset")) {
                 note = new Label({}, Label::Style::Caption, Theme::Role::Text3);
                 note->setWordWrap(true);

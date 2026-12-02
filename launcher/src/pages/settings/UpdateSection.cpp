@@ -19,7 +19,7 @@ QWidget* SettingsSections::updates(Services& s)
 {
     const SettingsKit::Section sec = SettingsKit::makeSection(
         QStringLiteral("Updates"),
-        QStringLiteral("The launcher and XSEmu Core update separately, from this project's GitHub releases."));
+        QStringLiteral("The launcher and XSEmu Nova update separately, from this project's GitHub releases."));
 
     sec.caps(QStringLiteral("XSEmu Launcher"));
     auto* launcher = SettingsKit::status({});
@@ -31,11 +31,11 @@ QWidget* SettingsSections::updates(Services& s)
     updateLauncher->setObjectName(QStringLiteral("updateLauncher"));
     sec.row(QStringLiteral("Launcher update"), QStringLiteral("Replaces the launcher's own files, then starts it again. A game or a warm-up must be stopped first."), updateLauncher);
 
-    sec.caps(QStringLiteral("XSEmu Core"));
+    sec.caps(QStringLiteral("XSEmu Nova"));
     auto* core = SettingsKit::status({});
     SettingsKit::Row* coreRow = sec.row(QStringLiteral("Emulator"), QStringLiteral("The emulator the launcher runs, in its own core folder."), core);
     coreRow->helpLabel()->setTextInteractionFlags(Qt::TextSelectableByMouse);
-    auto* updateCore = new Button(QStringLiteral("Update XSEmu Core"), Button::Variant::Primary, Button::Size::Small, QStringLiteral("download"));
+    auto* updateCore = new Button(QStringLiteral("Update XSEmu Nova"), Button::Variant::Primary, Button::Size::Small, QStringLiteral("download"));
     updateCore->setObjectName(QStringLiteral("updateCore"));
     auto* restore = new Button(QStringLiteral("Restore previous"), Button::Variant::Secondary, Button::Size::Small);
     restore->setObjectName(QStringLiteral("restoreCore"));
@@ -74,11 +74,11 @@ QWidget* SettingsSections::updates(Services& s)
         if (st.installedCore.isEmpty())
             lines << QStringLiteral("Its version is not known yet.");
         else
-            lines << QStringLiteral("XSEmu Core %1").arg(st.installedCore);
+            lines << QStringLiteral("XSEmu Nova %1").arg(st.installedCore);
         if (!st.coreBundled)
             lines << QStringLiteral("Set to a file outside the launcher's core folder, so Core updates are off.");
         if (st.coreUpdate && !st.coreBundled)
-            lines << QStringLiteral("XSEmu Core %1 is available with a launcher update.").arg(st.release.core.version);
+            lines << QStringLiteral("XSEmu Nova %1 is available with a launcher update.").arg(st.release.core.version);
         coreRow->setHelp(lines.join(QLatin1Char('\n')));
         core->setText(st.coreUpdate ? QStringLiteral("%1 · %2 available").arg(st.installedCore.isEmpty() ? QStringLiteral("unknown") : st.installedCore,
                                                                           st.release.core.version)
@@ -116,7 +116,7 @@ QWidget* SettingsSections::updates(Services& s)
     QObject::connect(restore, &Button::clicked, restore, [&s, note] {
         QString error;
         if (s.updates.restorePreviousCore(&error))
-            note->setText(error.isEmpty() ? QStringLiteral("The previous XSEmu Core is back.") : error);
+            note->setText(error.isEmpty() ? QStringLiteral("The previous XSEmu Nova is back.") : error);
         else
             note->setText(error);
     });

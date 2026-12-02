@@ -132,7 +132,7 @@ void clear(QVBoxLayout* l)
 QWidget* SettingsSections::logs(Services& s)
 {
     const SettingsKit::Section sec = SettingsKit::makeSection(
-        QStringLiteral("Logs & crash reports"), QStringLiteral("What XSEmu Core wrote while your games ran. Everything stays on this PC; nothing is uploaded."));
+        QStringLiteral("Logs & crash reports"), QStringLiteral("What XSEmu Nova wrote while your games ran. Everything stays on this PC; nothing is uploaded."));
 
     // one row per game: its newest log, opened in a click
     sec.caps(QStringLiteral("Game logs"));
@@ -147,7 +147,7 @@ QWidget* SettingsSections::logs(Services& s)
     gv->setContentsMargins(0, 0, 0, 0);
     gv->setSpacing(0);
     sec.panel()->addWidget(games);
-    sec.add(new InfoNote(QStringLiteral("XSEmu Core keeps the newest log of each game and the one from the run before it.")));
+    sec.add(new InfoNote(QStringLiteral("XSEmu Nova keeps the newest log of each game and the one from the run before it.")));
     const auto refreshGames = [&s, gv] {
         clear(gv);
         const QList<Game> list = s.library.games();
@@ -170,7 +170,7 @@ QWidget* SettingsSections::logs(Services& s)
                 trailing << open << folder;
             }
             const QString line = log.exists() ? QStringLiteral("xcl.log  ·  %1  ·  %2").arg(when(log.lastModified()), Format::bytes(log.size()))
-                                              : QStringLiteral("No log yet. XSEmu Core writes one the first time the game runs.");
+                                              : QStringLiteral("No log yet. XSEmu Nova writes one the first time the game runs.");
             gv->addWidget(listRow(cover, g.title(), line, Theme::Role::Text3, trailing, std::exchange(first, false)));
         }
     };

@@ -90,7 +90,7 @@ QString WarmupController::checkStart(const Game& forGame) const
 {
     const RunnerSpec& spec = runnerFor(forGame);
     if (spec.speaksCoreProtocol() && !m_settings.xsemuWarmup())
-        return QStringLiteral("The XSEmu Core warm-up is turned off in this build.");
+        return QStringLiteral("The XSEmu Nova warm-up is turned off in this build.");
     if (!m_gate.isFree())
         return m_gate.blockedReason(ProcessGate::Action::StartWarmup);
     if (const ProcessGate::External other = m_gate.external(); other.busy())
@@ -98,7 +98,7 @@ QString WarmupController::checkStart(const Game& forGame) const
     if (!spec.speaksCoreProtocol()) {
         // a program of its own: the pre-cache is its own steps, and nothing runs if it has none
         if (!m_runners || !m_runners->isRunnable(spec.id))
-            return QStringLiteral("%1 is not installed. Install it on the Runners page, or set this game to run with XSEmu Core.").arg(spec.name);
+            return QStringLiteral("%1 is not installed. Install it on the Runners page, or set this game to run with XSEmu Nova.").arg(spec.name);
         // a program that ships with the launcher is installed by nothing: say where it should be
         if (spec.isBundled()) {
             if (const QString program = m_runners->status(spec.id).executable; !QFileInfo::exists(program))
@@ -161,7 +161,7 @@ bool WarmupController::start(bool full, const Game& forGame, QString* error)
     connect(p, &QProcess::finished, this, [this](int code, QProcess::ExitStatus s) { onFinished(code, static_cast<int>(s)); });
     connect(p, &QProcess::errorOccurred, this, [this, p](QProcess::ProcessError e) {
         if (e == QProcess::FailedToStart) {
-            m_error = QStringLiteral("XSEmu Core could not be started: %1").arg(p->errorString());
+            m_error = QStringLiteral("XSEmu Nova could not be started: %1").arg(p->errorString());
             onFinished(-1, static_cast<int>(QProcess::CrashExit));
         }
     });
@@ -290,7 +290,7 @@ WarmupRun WarmupController::classify(int exitCode, bool crashed, const std::opti
     r.result = WarmupRun::Result::Failed;
     r.message = error;
     if (r.message.isEmpty())
-        r.message = crashed ? QStringLiteral("XSEmu Core stopped unexpectedly.") : QStringLiteral("XSEmu Core ended with exit code %1.").arg(exitCode);
+        r.message = crashed ? QStringLiteral("XSEmu Nova stopped unexpectedly.") : QStringLiteral("XSEmu Nova ended with exit code %1.").arg(exitCode);
     return r;
 }
 

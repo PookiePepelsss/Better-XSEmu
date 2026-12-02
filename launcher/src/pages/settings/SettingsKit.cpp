@@ -24,7 +24,7 @@ namespace SettingsKit {
 
 QString notInBuild()
 {
-    return QStringLiteral("Not in this XSEmu Core build yet.");
+    return QStringLiteral("Not in this XSEmu Nova build yet.");
 }
 
 Row::Row(const QString& label, const QString& help, QWidget* parent)

@@ -29,7 +29,7 @@ QComboBox* xclDropdown(Services& s, const QString& key, const QList<QPair<QStrin
 QWidget* SettingsSections::graphics(Services& s)
 {
     const SettingsKit::Section sec = SettingsKit::makeSection(
-        QStringLiteral("Graphics"), QStringLiteral("How the launcher looks and how the game image reaches the screen. XSEmu Core renders with Direct3D 12."));
+        QStringLiteral("Graphics"), QStringLiteral("How the launcher looks and how the game image reaches the screen. XSEmu Nova renders with Direct3D 12."));
     sec.caps(QStringLiteral("Launcher"));
     auto* theme = new SegmentedControl({QStringLiteral("System"), QStringLiteral("Light"), QStringLiteral("Dark")});
     theme->setCurrentIndex(int(s.settings.theme()));
@@ -47,28 +47,11 @@ QWidget* SettingsSections::graphics(Services& s)
 
     sec.caps(QStringLiteral("Image"));
     auto* scaling = new SegmentedControl({QStringLiteral("Letterbox"), QStringLiteral("Stretch")});
-    sec.row(QStringLiteral("Scaling"), QStringLiteral("Keep the 16:9 image and fill the rest with black, or stretch it to the window."), scaling)
-        ->setUnavailable(QStringLiteral("XSEmu Core always keeps 16:9 with black bars. Stretching is not in this XSEmu Core build yet."));
-    auto* mode = xclDropdown(s, QStringLiteral("display_mode"),
-                             {{QStringLiteral("Auto"), QStringLiteral("auto")},
-                              {QStringLiteral("This display"), QStringLiteral("host")},
-                              {QStringLiteral("1920×1080 · 60 Hz"), QStringLiteral("1920x1080@60")},
-                              {QStringLiteral("2560×1440 · 60 Hz"), QStringLiteral("2560x1440@60")},
-                              {QStringLiteral("3840×2160 · 60 Hz"), QStringLiteral("3840x2160@60")},
-                              {QStringLiteral("1920×1080 · 120 Hz"), QStringLiteral("1920x1080@120")},
-                              {QStringLiteral("2560×1440 · 120 Hz"), QStringLiteral("2560x1440@120")}},
-                             sec.page);
-    SettingsKit::Row* modeRow = sec.row(QStringLiteral("Display mode"),
-                                        QStringLiteral("The output mode the game is told about. Auto: 1280×720 at 60 Hz on Series S, this display on Series X."), mode);
+    scaling->setCurrentIndex(s.settings.xclDefault(QStringLiteral("nova_scaling")).toString() == QLatin1String("stretch") ? 1 : 0);
+    QObject::connect(scaling, &SegmentedControl::currentChanged, sec.page,
+                     [&s](int i) { s.settings.setXclDefault(QStringLiteral("nova_scaling"), i == 1 ? QStringLiteral("stretch") : QStringLiteral("letterbox")); });
+    sec.row(QStringLiteral("Scaling"), QStringLiteral("In fullscreen, keep the game's shape with black bars or stretch it to fill the screen."), scaling);
 
-    sec.caps(QStringLiteral("Presentation"));
-    auto* lowLatency = new Toggle;
-    sec.row(QStringLiteral("Low-latency present"), QStringLiteral("One frame in flight. Lowers input lag, costs a little frame rate."), lowLatency)->setUnavailable();
-    auto* present = new Toggle;
-    const QVariant presentValue = s.settings.xclDefault(QStringLiteral("present"));
-    present->setChecked(!presentValue.isValid() || presentValue.toString() != QLatin1String("off"));
-    QObject::connect(present, &Toggle::toggled, sec.page, [&s](bool on) { s.settings.setXclDefault(QStringLiteral("present"), on ? QStringLiteral("auto") : QStringLiteral("off")); });
-    sec.row(QStringLiteral("Show the game image"), QStringLiteral("Off runs the game without showing its frames, for testing."), present);
 
     sec.caps(QStringLiteral("GPU"));
     auto* gpu = SettingsKit::status({}, Theme::Role::Text);
@@ -80,7 +63,7 @@ QWidget* SettingsSections::graphics(Services& s)
     if (storedAdapter.isValid() && std::none_of(adapters.cbegin(), adapters.cend(), [&](const auto& a) { return a.second == storedAdapter; }))
         adapters.append({storedAdapter.toString(), storedAdapter});
     auto* adapter = xclDropdown(s, QStringLiteral("d3d12_adapter"), adapters, sec.page, 260);
-    SettingsKit::Row* adapterRow = sec.row(QStringLiteral("D3D12 adapter"), QStringLiteral("The GPU XSEmu Core renders on."), adapter);
+    sec.row(QStringLiteral("D3D12 adapter"), QStringLiteral("The GPU XSEmu Nova renders on."), adapter);
     // the hardware is read in the background when the launcher starts; fill it in when it lands
     const auto showHardware = [&s, gpu, gpuRow, adapter] {
         const HardwareInfo& hw = s.hardware.info();
@@ -93,33 +76,12 @@ QWidget* SettingsSections::graphics(Services& s)
     };
     showHardware();
     QObject::connect(&s.hardware, &HardwareMonitor::changed, sec.page, showHardware);
-    auto* rt = xclDropdown(s, QStringLiteral("raytracing"),
-                           {{QStringLiteral("Auto (this GPU)"), QStringLiteral("auto")},
-                            {QStringLiteral("Tier 1.1"), QStringLiteral("tier1_1")},
-                            {QStringLiteral("Tier 1.0"), QStringLiteral("tier1_0")},
-                            {QStringLiteral("Off"), QStringLiteral("off")}},
-                           sec.page, 180);
-    SettingsKit::Row* rtRow = sec.row(QStringLiteral("Raytracing"), QStringLiteral("The raytracing tier the game is told the GPU has."), rt);
-    // XSEmu reads these variables over xcl.toml: a run profile or environment that sets one wins
-    const QList<QPair<SettingsKit::Row*, QString>> overridable{
-        {modeRow, QStringLiteral("XCL_DISPLAY_MODE")}, {adapterRow, QStringLiteral("XCL_ADAPTER")}, {rtRow, QStringLiteral("XCL_RAYTRACING")}};
-    const auto followOverrides = [&s, overridable] {
-        for (const auto& [row, variable] : overridable) {
-            if (const QString why = LaunchConfig::environmentOverride(s.settings, variable); why.isEmpty())
-                row->setAvailable();
-            else
-                row->setUnavailable(why);
-        }
-    };
-    followOverrides();
 
-    QObject::connect(&s.settings, &AppSettings::changed, sec.page, [&s, theme, bar, followOverrides](const QString& key) {
+    QObject::connect(&s.settings, &AppSettings::changed, sec.page, [&s, theme, bar](const QString& key) {
         if (key == QLatin1String(AppSettings::Key::Theme))
             theme->setCurrentIndex(int(s.settings.theme()));
         else if (key == QLatin1String(AppSettings::Key::WindowGameBarAutoHide))
             bar->setCurrentIndex(s.settings.windowGameBarAutoHide() ? 1 : 0);
-        else if (key == QLatin1String(AppSettings::Key::RunProfile))
-            followOverrides();
     });
     sec.finish();
     return sec.page;

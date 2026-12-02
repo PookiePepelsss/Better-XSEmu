@@ -330,10 +330,10 @@ void FirstLaunchPage::finish()
 QWidget* FirstLaunchPage::buildConsole()
 {
     QVBoxLayout* c = nullptr;
-    QWidget* page = stepPage(ConsoleStep, QStringLiteral("Which console should XSEmu Core be?"),
+    QWidget* page = stepPage(ConsoleStep, QStringLiteral("Which console should XSEmu Nova be?"),
                              QStringLiteral("Games pick their memory budget and resolution from the console model. You can change this later in Settings \u2192 Console."), &c);
     m_seriesS = new ChoiceCard(QStringLiteral("Series S"), QStringLiteral("8 GB title memory · lower resolution targets"),
-                               QStringLiteral("Runs on most gaming PCs. XSEmu Core only keeps 1 GB of RAM free while a game runs."), QStringLiteral("Recommended"));
+                               QStringLiteral("Runs on most gaming PCs. XSEmu Nova only keeps 1 GB of RAM free while a game runs."), QStringLiteral("Recommended"));
     auto* seriesX = new ChoiceCard(QStringLiteral("Series X"), QStringLiteral("13.5 GB title memory · higher targets"),
                                    QStringLiteral("Needs much more RAM and VRAM. Pick it only on a 64 GB PC."));
     auto* group = new QButtonGroup(page);
@@ -358,7 +358,7 @@ QWidget* FirstLaunchPage::buildConsole()
         const qint64 ramGb = qint64((hw.totalRamBytes + (512ULL << 20)) >> 30);
         QString text = QStringLiteral("This PC has %1 GB of RAM").arg(ramGb);
         if (hw.gpuName.isEmpty())
-            text += QStringLiteral(", and XSEmu Core couldn't read its GPU.");
+            text += QStringLiteral(", and XSEmu Nova couldn't read its GPU.");
         else if (hw.dedicatedVramBytes > 0)
             text += QStringLiteral(" and %1 with %2.").arg(hw.gpuName, Format::gigabytes(qint64(hw.dedicatedVramBytes), 0));
         else
@@ -375,7 +375,7 @@ QWidget* FirstLaunchPage::buildNetwork()
 {
     QVBoxLayout* c = nullptr;
     QWidget* page = stepPage(NetworkStep, QStringLiteral("Keep games offline?"),
-                             QStringLiteral("Offline is how XSEmu Core is tested. Games behave as they would on a console with no internet."), &c);
+                             QStringLiteral("Offline is how XSEmu Nova is tested. Games behave as they would on a console with no internet."), &c);
     m_offlineCard = new Card(Card::Kind::Surface, 12);
     auto* oh = new QHBoxLayout(m_offlineCard);
     oh->setContentsMargins(20, 16, 20, 16);
@@ -411,7 +411,7 @@ QWidget* FirstLaunchPage::buildNetwork()
     m_signIn = new Label({}, Label::Style::SmallMedium, Theme::Role::Text2);
     sv->addLayout(factRow(QStringLiteral("Xbox services sign-in"), m_signIn));
     c->addWidget(sees);
-    c->addWidget(new InfoNote(QStringLiteral("XSEmu Core never reports a licence it doesn't have. A game that needs a live licence check shows its own offline message.")));
+    c->addWidget(new InfoNote(QStringLiteral("XSEmu Nova never reports a licence it doesn't have. A game that needs a live licence check shows its own offline message.")));
     connect(m_offline, &Toggle::toggled, this, &FirstLaunchPage::refreshNetwork);
     refreshNetwork();
     return page;
