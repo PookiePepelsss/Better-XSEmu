@@ -1050,6 +1050,13 @@ void GameDetailsPage::refreshOverrides()
 {
     if (!m_game.isValid())
         return;
+    // the console, display, raytracing and run-profile choices, and the shared shader cache, belong to
+    // the Xbox runners: a PS5 game has only its runner's own card (KytyPS5's settings)
+    m_overrides->setVisible(!m_game.ps5);
+    m_profileCard->setVisible(!m_game.ps5);
+    m_cacheCard->setVisible(!m_game.ps5);
+    if (m_game.ps5)
+        return;
     const QString id = m_game.titleId();
     const QString deviceDefault = m_s.settings.defaultDeviceType();
     const bool defaultIsS = deviceDefault != QLatin1String("anaconda");
