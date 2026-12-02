@@ -172,7 +172,7 @@ XCL is **GPL-3.0-or-later**.
 
 - `README.md` tells users what works. Update it when your change makes something work (or stop
   working) for them.
-- `HANDOFF.md` and `docs/specs/` are the maintainer's design and status notes. Do not rewrite them in
+- `docs/specs/` holds the maintainer's design and status notes. Do not rewrite them in
   a feature PR; if your change makes a statement in them wrong, point that out in the PR description.
 - Everything in the repository (code, comments, commit messages, docs) is in English.
 

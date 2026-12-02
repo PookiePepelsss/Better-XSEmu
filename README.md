@@ -20,12 +20,6 @@ pick a runner's version, warms up shaders before you play, and keeps itself up t
 
 ![XSEmu Launcher Library page with the Jump back in banner and the game grid](assets/readme/launcher-library.png)
 
-<details>
-<summary>Runner picker</summary>
-
-![XSEmu Launcher runner picker on a fictional game's details page](assets/readme/launcher-runner-picker.png)
-
-</details>
 
 ## Contents
 
@@ -41,10 +35,13 @@ pick a runner's version, warms up shaders before you play, and keeps itself up t
 
 ## Get started
 
-1. Download `XSEmuLauncher-windows.zip` from
-   [Releases](https://github.com/PookiePepelsss/Better-XSEmu/releases) and extract it.
-2. Open `XSEmuLauncher/bin/XSEmuLauncher.exe`. XSEmu Nova is already included as
-   `bin/core/XSEmuCore.exe`, so Xbox games work without downloading anything else.
+1. Download `XSEmu-Setup.exe` from
+   [Releases](https://github.com/PookiePepelsss/Better-XSEmu/releases) and run it. It unpacks to
+   `%LOCALAPPDATA%\Programs\XSEmu` and starts the launcher; run it again to update in place.
+   (The same files are in `XSEmuLauncher-windows.zip` if you'd rather extract them yourself.)
+2. XSEmu Nova is already included as `XSEmuLauncher\bin\core\XSEmuCore.exe`, so Xbox games work
+   without downloading anything else. Open the launcher later from
+   `%LOCALAPPDATA%\Programs\XSEmu\XSEmuLauncher\bin\XSEmuLauncher.exe`.
 3. Add a folder that holds unpacked games you dumped from your own console, then play from
    **Library**.
 4. For PS5 games, open **Runners** and install **KytyPS5** first. PS5 games always use it.
