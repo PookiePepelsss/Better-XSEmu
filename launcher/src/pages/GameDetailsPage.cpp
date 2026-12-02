@@ -912,7 +912,7 @@ void GameDetailsPage::refresh()
                           : runner.speaksCoreProtocol() ? QString()
                                                         : QStringLiteral("Pre-cache with %1").arg(runner.name));
     if (held) {
-        stateText = tooOld ? QStringLiteral("XSEmu Nova build too old") : QStringLiteral("Emulator busy");
+        stateText = tooOld ? QStringLiteral("VIctory-NVIDIA build too old") : QStringLiteral("Emulator busy");
         tone = tooOld ? Theme::Tone::Danger : Theme::Tone::Warning;
     }
     m_state->setText(stateText);
@@ -1114,7 +1114,7 @@ void GameDetailsPage::refreshOverrides()
             Label* note = nullptr;
             if (!spec.backed) {
                 seg->setEnabled(false);
-                note = new Label(QStringLiteral("Not in this XSEmu Nova build yet"), Label::Style::Caption, Theme::Role::Text3);
+                note = new Label(QStringLiteral("Not in this VIctory-NVIDIA build yet"), Label::Style::Caption, Theme::Role::Text3);
             } else if (spec.key == QLatin1String("qualityPreset")) {
                 note = new Label({}, Label::Style::Caption, Theme::Role::Text3);
                 note->setWordWrap(true);

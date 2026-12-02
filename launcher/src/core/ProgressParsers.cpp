@@ -58,7 +58,8 @@ std::optional<Update> victoryShaders(const QString& line)
 std::optional<Update> victoryWarm(const QString& line)
 {
     static const QRegularExpression header(QStringLiteral("^(\\d+) pipelines known, (\\d+) made before \\((.*)\\), (\\d+) bad; (\\d+) to make, (\\d+) processes$"));
-    static const QRegularExpression tick(QStringLiteral("^(\\d+) of (\\d+), (\\d+) s$"));
+    // "D of T, S s" while it makes them; "D of T in the library, S s" while it fills the shared library
+    static const QRegularExpression tick(QStringLiteral("^(\\d+) of (\\d+)(?: in the library)?, (\\d+) s$"));
     static const QRegularExpression failed(QStringLiteral("^pipeline (\\d+) (\\S+): (.+)$"));
     static const QRegularExpression made(QStringLiteral("^(\\d+) made in (\\d+) s \\((\\d+) have no host pipeline, (\\d+) ended their process\\); ms each: .*$"));
     const QString t = line.trimmed();

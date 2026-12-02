@@ -47,7 +47,7 @@ QWidget* SettingsSections::input(Services& s)
     const SettingsKit::Section sec = SettingsKit::makeSection(
         QStringLiteral("Input"), QStringLiteral("Keyboard, mouse and controller. In fullscreen, Esc leaves fullscreen; in a window it goes to the game."));
     sec.caps(QStringLiteral("Keys"));
-    sec.row(QStringLiteral("XSEmu Nova's menu"), QStringLiteral("DLSS, frame generation, resolution and Nova's other switches."), SettingsKit::keyCap(QStringLiteral("F1")));
+    sec.row(QStringLiteral("XSEmu VIctory-NVIDIA's menu"), QStringLiteral("DLSS, frame generation, resolution and VIctory-NVIDIA's other switches."), SettingsKit::keyCap(QStringLiteral("F1")));
     sec.row(QStringLiteral("Fullscreen"), {}, SettingsKit::keyCap(QStringLiteral("F11")));
     sec.row(QStringLiteral("Leave fullscreen"), QStringLiteral("In a window, Esc goes to the game."), SettingsKit::keyCap(QStringLiteral("Esc")));
 
@@ -59,12 +59,12 @@ QWidget* SettingsSections::input(Services& s)
         const QList<int> pads = connectedControllers();
         pad->setText(pads.isEmpty() ? QStringLiteral("Not connected") : QStringLiteral("Connected"));
         pad->setRole(pads.isEmpty() ? Theme::Role::Text3 : Theme::Role::Success);
-        padRow->setHelp(pads.isEmpty() ? QStringLiteral("Connect an Xbox or other XInput controller. XSEmu Nova uses the first one as the console's gamepad.")
+        padRow->setHelp(pads.isEmpty() ? QStringLiteral("Connect an Xbox or other XInput controller. VIctory-NVIDIA uses the first one as the console's gamepad.")
                                         : QStringLiteral("Connected over XInput, slot %1. Used as the console's first gamepad.").arg(pads.first()));
 #else
         pad->setText(QStringLiteral("Windows only"));
         pad->setRole(Theme::Role::Text3);
-        padRow->setHelp(QStringLiteral("XSEmu Nova reads the first XInput controller of the PC as the console's gamepad."));
+        padRow->setHelp(QStringLiteral("VIctory-NVIDIA reads the first XInput controller of the PC as the console's gamepad."));
 #endif
     };
     pollPads();
@@ -78,7 +78,7 @@ QWidget* SettingsSections::input(Services& s)
     kbm->setChecked(kbmValue().isValid() ? kbmValue().toBool() : true);
     QObject::connect(kbm, &Toggle::toggled, sec.page, [&s](bool on) { s.settings.setXclDefault(QStringLiteral("keyboard_mouse"), on); });
     sec.row(QStringLiteral("Keyboard and mouse as gamepad"),
-            QStringLiteral("WASD the left stick, the mouse the right stick, the mouse buttons the triggers, the wheel the bumpers. XSEmu Nova holds the cursor in the game window while this is on."),
+            QStringLiteral("WASD the left stick, the mouse the right stick, the mouse buttons the triggers, the wheel the bumpers. VIctory-NVIDIA holds the cursor in the game window while this is on."),
             kbm);
 
 

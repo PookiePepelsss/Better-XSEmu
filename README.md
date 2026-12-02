@@ -2,7 +2,7 @@
 
 # XSEmu
 
-**A Windows launcher for console games you own: Xbox Series X|S (GDK) games with XSEmu Nova, PS5 games with KytyPS5.**
+**A Windows launcher for console games you own: Xbox Series X|S (GDK) games with VIctory-NVIDIA, PS5 games with KytyPS5.**
 
 **[Download XSEmu Launcher](https://github.com/PookiePepelsss/Better-XSEmu/releases)**
 
@@ -39,8 +39,8 @@ pick a runner's version, warms up shaders before you play, and keeps itself up t
    [Releases](https://github.com/PookiePepelsss/Better-XSEmu/releases) and run it. It unpacks to
    `%LOCALAPPDATA%\Programs\XSEmu` and starts the launcher; run it again to update in place.
    (The same files are in `XSEmuLauncher-windows.zip` if you'd rather extract them yourself.)
-2. XSEmu Nova is already included as `XSEmuLauncher\bin\core\XSEmuCore.exe`, so Xbox games work
-   without downloading anything else. Open the launcher later from
+2. Xbox games run with **VIctory-NVIDIA**, the default runner. Install it from **Runners** (see
+   [Runners](#runners) about its download). Open the launcher later from
    `%LOCALAPPDATA%\Programs\XSEmu\XSEmuLauncher\bin\XSEmuLauncher.exe`.
 3. Add a folder that holds unpacked games you dumped from your own console, then play from
    **Library**.
@@ -50,20 +50,28 @@ The launcher recognises a game folder by what it contains:
 
 | Platform | Folder contains | Runs with |
 |---|---|---|
-| Xbox Series X\|S | `MicrosoftGame.config` | XSEmu Nova (default) or VIctory-NVIDIA |
+| Xbox Series X\|S | `MicrosoftGame.config` | VIctory-NVIDIA |
 | PS5 | `eboot.bin` and `sce_sys/param.json` | KytyPS5 |
 
 ## Runners
 
 | Runner | Games | Install | What it is |
 |---|---|---|---|
-| **XSEmu Nova** | Xbox | Built in | This repository's Core, built from [`core/`](core/). It sends shaders straight to the GPU, and supports DLSS and frame generation. It starts as Series S. DLSS, frame generation and the other switches are in its F1 menu. |
-| **VIctory-NVIDIA** | Xbox | Release download | The upstream fork that Nova is based on. It is tuned for NVIDIA RTX GPUs. |
+| **VIctory-NVIDIA** | Xbox | Release download | The default. Tuned for NVIDIA RTX GPUs, with DLSS and frame generation. It starts as Series S; DLSS, frame generation, resolution and its other switches are in its F1 menu. |
 | **KytyPS5** | PS5 | Release download | [KytyPS5](https://github.com/KytyPS5/KytyPS5), a PlayStation 5 translation layer that uses Vulkan. |
 
 Each downloaded runner is checked against its published SHA-256 before it is installed. To switch a
 runner to a newer or older version, use the version picker on its card in **Runners**. The launcher keeps the copy you were
 using, so you can roll back with one click.
+
+> **VIctory-NVIDIA's download is currently unavailable.** Its GitHub repository was blocked on
+> 2026-12-01 after a DMCA notice, so a fresh install from **Runners** fails. A copy that is already
+> installed keeps working.
+
+Launcher settings that reach VIctory-NVIDIA: **Start games in** (fullscreen), **Scaling** (stretch),
+the **Frame rate overlay**, the **D3D12 adapter** and **Keyboard and mouse as gamepad**. Its warm-up
+progress is read from the file it records each built pipeline in, so the bar keeps moving between
+the lines it prints.
 
 Anything you add as a **custom runner** (a GitHub fork) is built from source on your PC.
 
@@ -103,10 +111,8 @@ repository makes no claims about whether any title works. KytyPS5 publishes
 ## Requirements
 
 - Windows 10 or 11, x64.
-- **XSEmu Nova:** a D3D12 GPU with Shader Model 6.6 and mesh shaders. On Windows 10, its first start
-  offers to fetch Microsoft's newer Direct3D 12 runtime. DLSS needs an NVIDIA RTX GPU and NVIDIA's DLLs.
-  FSR 3 frame generation needs AMD's FidelityFX DLLs. Both are fetched on request
-  (`core/Get-NVIDIA-DLSS.cmd`, `core/Get-AMD-FSR.cmd`).
+- **VIctory-NVIDIA:** a D3D12 GPU with Shader Model 6.6 and mesh shaders. On Windows 10 it can fetch
+  Microsoft's newer Direct3D 12 runtime itself. DLSS needs an NVIDIA RTX GPU and NVIDIA's DLLs.
 - **KytyPS5:** a GPU with Vulkan drivers.
 - Games you own and dumped yourself. See [Legal](#legal).
 
@@ -123,11 +129,12 @@ cmake --install build --prefix dist
 Add `-DXSEMU_LAUNCHER_TESTS=ON -DXSEMU_FAKE_EMULATOR=ON` to build the launcher tests, then run
 `ctest` in the build folder.
 
-XSEmu Nova (Rust; the toolchain is pinned in `core/rust-toolchain.toml`):
+The VIctory-NVIDIA source tree in `core/` builds with Rust (the toolchain is pinned in
+`core/rust-toolchain.toml`); the launcher no longer ships it:
 
 ```powershell
 cd core
-cargo build --release --locked -p victory --bin victory   # target\release\victory.exe, shipped as core\XSEmuCore.exe
+cargo build --release --locked -p victory --bin victory   # target\release\victory.exe
 cargo test --release --locked --workspace
 ```
 
@@ -136,15 +143,14 @@ cargo test --release --locked --workspace
 | Path | Contents |
 |---|---|
 | [`launcher/`](launcher/) | XSEmu Launcher, the Qt desktop app: library, runners, settings, saves and updates. |
-| [`core/`](core/) | XSEmu Nova: the VIctory-NVIDIA tree it is built from, plus this fork's fixes. See [UPSTREAM.md](UPSTREAM.md) for how to move it to a newer tag. |
+| [`core/`](core/) | The VIctory-NVIDIA source tree with this fork's fixes (formerly built as XSEmu Nova; no longer shipped). See [UPSTREAM.md](UPSTREAM.md). |
 | `crates/`, `tests/` | The earlier XCL-based Core. The launcher no longer runs it; it is kept for reference and for its history. |
 | `docs/` | Design notes. |
 | `scripts/`, `tools/` | Build and test helpers. |
 
 ## Credits and licence
 
-- **XSEmu Nova** is built on [VIctory-NVIDIA](https://github.com/trustno1-coder/VIctory-NVIDIA)
-  and the VIctory projects it comes from.
+- **VIctory-NVIDIA** and the VIctory projects it comes from run Xbox games; `core/` holds its source.
 - XSEmu itself started from [XCL](https://github.com/ivall/xcl), by ivall and the XCL contributors.
 - **KytyPS5** is a separate GPL-2.0 project by its own authors. The launcher downloads their
   official release, and nothing of theirs is bundled.

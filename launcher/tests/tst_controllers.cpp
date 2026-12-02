@@ -46,6 +46,7 @@ private slots:
     void warmupResumeSurvivesTheLauncherClosing();
     void warmupRefused();
     void customRunnerPrecaches();
+    void quietWarmStillMovesTheBar();
     void eachRunnerTakesItsOwnGameSettings();
     void gameRunPauseResumeStop();
     void playAndWarmupShareTheRunEnvironment();
@@ -169,6 +170,38 @@ static QJsonObject lastRecord(const QString& path)
 {
     const QStringList lines = readText(path).split(QLatin1Char('\n'), Qt::SkipEmptyParts);
     return lines.isEmpty() ? QJsonObject() : QJsonDocument::fromJson(lines.last().toUtf8()).object();
+}
+
+// VIctory-NVIDIA's warm prints a line only every 1000 pipelines: the bar follows the file it adds each
+// made pipeline to, so it moves while the output is quiet
+void TestControllers::quietWarmStillMovesTheBar()
+{
+    const QString id = QString::fromLatin1(Runners::VictoryNvidia);
+    installFakeRunner(id);
+    const RunnerSpec* spec = Runners::find(id);
+    const QString pipelines = QDir(spec->resolvedCacheDir()).filePath(QStringLiteral("pipelines"));
+    QVERIFY(QDir().mkpath(pipelines));
+    QFile book(QDir(pipelines).filePath(QStringLiteral("known-pipelines.bin")));
+    QVERIFY(book.open(QIODevice::WriteOnly | QIODevice::Truncate));
+    book.write(QByteArray(2000, '\n'));
+    book.close();
+    qputenv("FAKE_XSEMU_QUIET_WARM", "1");
+    const Game game = fixtureGame(QStringLiteral("Signal Garden"));
+    m_settings->setGameOverride(game.titleId(), QStringLiteral("runner"), id);
+    RunnerManager runners;
+    WarmupController w(*m_settings, *m_gate);
+    w.setRunners(&runners);
+    qint64 seen = 0;
+    connect(&w, &WarmupController::progressChanged, this, [&] { seen = qMax(seen, w.progress().done); });
+    QSignalSpy finished(&w, &WarmupController::finished);
+    QString error;
+    QVERIFY2(w.start(false, game, &error), qPrintable(error));
+    QTRY_VERIFY_WITH_TIMEOUT(seen > 0 && finished.isEmpty(), 10000); // moving before the run's last line
+    QVERIFY(finished.wait(20000));
+    qunsetenv("FAKE_XSEMU_QUIET_WARM");
+    QCOMPARE(w.lastRun()->result, WarmupRun::Result::Finished);
+    QCOMPARE(w.lastRun()->done, 1980);
+    QDir(pipelines).removeRecursively(); // the runner folder is shared with the tests after this one
 }
 
 // A custom runner pre-caches with the command its own fork defines; the import reads that from the

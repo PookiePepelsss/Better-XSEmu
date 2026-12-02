@@ -13,6 +13,7 @@
 #include <QGuiApplication>
 #include <QTimer>
 
+#include <chrono>
 #include <cstdio>
 #include <thread>
 
@@ -248,6 +249,20 @@ int run(const QString& kind, const QStringList& args, int argc, char** argv)
         say(QStringLiteral("%1 pipelines known, 7004 made before (%2), 4 bad; 1996 to make, 16 processes")
                 .arg(known)
                 .arg(kind == QLatin1String("victory-nvidia") ? QStringLiteral("abcd, on NVIDIA GeForce RTX 5070 (Laptop)") : QStringLiteral("last run")));
+        if (qEnvironmentVariableIsSet("FAKE_XSEMU_QUIET_WARM")) {
+            // as the real one between its every-1000 lines: no output, a line per made pipeline in warm-done.txt
+            QFile done(qEnvironmentVariable("VICTORY_CACHE_DIR") + QStringLiteral("/pipelines/warm-done.txt"));
+            if (!done.open(QIODevice::WriteOnly | QIODevice::Append))
+                return 3;
+            for (int i = 0; i < 20; ++i) {
+                for (int k = 0; k < 99; ++k)
+                    done.write("abcd 0123456789abcdef0123456789abcdef\n");
+                done.flush();
+                std::this_thread::sleep_for(std::chrono::milliseconds(150));
+            }
+            say(QStringLiteral("1980 made in 3 s (0 have no host pipeline, 0 ended their process); ms each: median 9.1, p90 30.2, p99 120.0, most 900, sum 40 s"));
+            return 0;
+        }
         return printLines(argc, argv, 20, [](int i) { return QStringLiteral("%1 of 1996, %2 s").arg(qMin(1996, i * 100)).arg(i); }, [] {
             return QStringLiteral("1996 made in 21 s (0 have no host pipeline, 0 ended their process); ms each: median 9.1, p90 30.2, p99 120.0, most 900, sum 40 s");
         });

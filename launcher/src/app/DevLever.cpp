@@ -274,7 +274,7 @@ void seedLog(const Game& game, qint64 agoS)
     QFile log(file);
     if (!log.open(QIODevice::WriteOnly | QIODevice::Text))
         return;
-    QByteArray text = QStringLiteral("[boot] %1 on XSEmu Nova, lockhart, 8 GB title memory\n").arg(game.title()).toUtf8();
+    QByteArray text = QStringLiteral("[boot] %1 on VIctory-NVIDIA, lockhart, 8 GB title memory\n").arg(game.title()).toUtf8();
     for (int i = 0; text.size() < 420 * 1024; ++i)
         text += QByteArrayLiteral("[gpu] frame ") + QByteArray::number(i) + QByteArrayLiteral(" presented, 16.6 ms, 0 compiles waiting\n");
     log.write(text);
@@ -918,7 +918,7 @@ void DevLever::apply(const Options& o, Services& s, MainWindow& w)
             release.launcher.version = QStringLiteral("0.1.0-pre.2");
             release.core.version = QStringLiteral("0.1.0-pre.2");
             shown.release = release;
-            shown.message = QStringLiteral("XSEmu Launcher 0.1.0-pre.2 and XSEmu Nova 0.1.0-pre.2 are available.");
+            shown.message = QStringLiteral("XSEmu Launcher 0.1.0-pre.2 and VIctory-NVIDIA 0.1.0-pre.2 are available.");
             s.updates.simulateForScreenshot(shown);
             w.settingsPage()->showSection(SettingsPage::Section::Updates);
         }
@@ -1261,7 +1261,7 @@ void DevLever::apply(const Options& o, Services& s, MainWindow& w)
             if (st == QLatin1String("error-crash")) {
                 info.kind = EmulatorController::ExitInfo::Kind::Crash;
                 info.exitCode = int(0xC0000005u);
-                info.message = QStringLiteral("XSEmu Nova stopped with an access violation while the game was loading.");
+                info.message = QStringLiteral("VIctory-NVIDIA stopped with an access violation while the game was loading.");
             } else {
                 info.kind = EmulatorController::ExitInfo::Kind::DeviceRemoved;
                 info.exitCode = int(0x887A0006u);

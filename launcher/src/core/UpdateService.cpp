@@ -278,7 +278,7 @@ QString UpdateService::previousCoreDir() const { return m_coreDir + QLatin1Strin
 
 QString UpdateService::builtFromSourceNote() const
 {
-    return QStringLiteral("This launcher was built from source (version %1) with its own XSEmu Nova build, so releases "
+    return QStringLiteral("This launcher was built from source (version %1), so releases "
                           "do not replace the launcher or its Cores.")
         .arg(launcherVersion());
 }
@@ -293,7 +293,7 @@ void UpdateService::simulateForScreenshot(const Status& status)
         m_status.coreUpdate = false;
         m_status.state = m_status.coreUpdate ? State::Available : State::UpToDate;
         m_status.message = m_status.coreUpdate
-            ? QStringLiteral("XSEmu Nova %1 is available. %2").arg(m_status.release.core.version, builtFromSourceNote())
+            ? QStringLiteral("VIctory-NVIDIA %1 is available. %2").arg(m_status.release.core.version, builtFromSourceNote())
             : builtFromSourceNote();
     }
     emit changed();
@@ -338,10 +338,10 @@ bool UpdateService::canInstall(Part part, QString* why) const
 #endif
     } else {
         if (!m_status.coreBundled)
-            return no(QStringLiteral("XSEmu Nova is set to %1, outside the launcher's own folder. Only the bundled Core is updated.")
+            return no(QStringLiteral("VIctory-NVIDIA is set to %1, outside the launcher's own folder. Only the bundled Core is updated.")
                           .arg(QDir::toNativeSeparators(m_status.corePath)));
         if (!m_status.coreUpdate)
-            return no(QStringLiteral("XSEmu Nova is up to date."));
+            return no(QStringLiteral("VIctory-NVIDIA is up to date."));
         if (!QFileInfo(m_coreDir).isWritable())
             return no(QStringLiteral("The launcher's core folder is read-only, so it cannot be updated."));
     }
@@ -511,7 +511,7 @@ void UpdateService::runCheck(const CheckInputs& in)
             if (m_status.launcherUpdate)
                 parts << QStringLiteral("XSEmu Launcher %1").arg(found.release.launcher.version);
             if (m_status.coreUpdate)
-                parts << QStringLiteral("XSEmu Nova %1").arg(found.release.core.version);
+                parts << QStringLiteral("VIctory-NVIDIA %1").arg(found.release.core.version);
             m_status.message = QStringLiteral("%1 is available.").arg(parts.join(QStringLiteral(" and ")));
             if (!releasedBuild())
                 m_status.message += QLatin1Char(' ') + builtFromSourceNote();
@@ -520,7 +520,7 @@ void UpdateService::runCheck(const CheckInputs& in)
         } else {
             m_status.message = asked == 0
                 ? QStringLiteral("No newer release than %1 was found.").arg(launcherVersion())
-                : QStringLiteral("XSEmu Launcher %1 and XSEmu Nova %2 are up to date.")
+                : QStringLiteral("XSEmu Launcher %1 and VIctory-NVIDIA %2 are up to date.")
                       .arg(launcherVersion(), m_status.installedCore.isEmpty() ? QStringLiteral("(version unknown)") : m_status.installedCore);
             if (!releasedBuild())
                 m_status.message = builtFromSourceNote();
@@ -546,7 +546,7 @@ void UpdateService::install(Part part)
     }
     // Hold the one-process gate for the whole update. A game or a warm-up started mid-download would
     // otherwise be replaced under, or killed by the launcher quitting to update itself.
-    const QString held = part == Part::Launcher ? QStringLiteral("the launcher update") : QStringLiteral("the XSEmu Nova update");
+    const QString held = part == Part::Launcher ? QStringLiteral("the launcher update") : QStringLiteral("the VIctory-NVIDIA update");
     if (!m_gate.acquire(ProcessGate::Owner::Update, held, [this] { cancel(); })) {
         finishFailed(QStringLiteral("Something else is running the emulator. An update needs the launcher idle."));
         return;
@@ -648,7 +648,7 @@ void UpdateService::runInstall(Part part, const ReleasePart& releasePart)
             m_status.launcherUpdate = releasedBuild() && m_status.release.launcher.valid()
                                      && newerThan(m_status.release.launcher.version, launcherVersion());
             m_status.state = m_status.updateAvailable() ? State::Available : State::UpToDate;
-            m_status.message = QStringLiteral("XSEmu Nova %1 is installed. The previous copy stays in core.old until it starts, and can be restored until then.")
+            m_status.message = QStringLiteral("VIctory-NVIDIA %1 is installed. The previous copy stays in core.old until it starts, and can be restored until then.")
                                    .arg(version);
             m_status.done = -1;
             m_status.total = -1;
@@ -715,14 +715,14 @@ bool UpdateService::applyCore(const QString& staged, const ReleasePart& part, co
             return fail(QStringLiteral("%1 in the Core's archive does not have the SHA-256 its release says.").arg(f.name));
     }
     post([this] {
-        m_status.message = QStringLiteral("Checking the new XSEmu Nova");
+        m_status.message = QStringLiteral("Checking the new VIctory-NVIDIA");
         emit changed();
     });
     const EmulatorBuild probe = EmulatorBuild::probe(join(staged, program));
     if (!probe.found || !probe.version.startsWith(QLatin1String("XSEmu ")))
-        return fail(QStringLiteral("The new XSEmu Nova does not answer --version, so it was not installed."));
+        return fail(QStringLiteral("The new VIctory-NVIDIA does not answer --version, so it was not installed."));
     if (!probe.capable)
-        return fail(QStringLiteral("The new XSEmu Nova is too old for this launcher (%1), so it was not installed.").arg(probe.version));
+        return fail(QStringLiteral("The new VIctory-NVIDIA is too old for this launcher (%1), so it was not installed.").arg(probe.version));
 
     // Keep the previous copy of every file the update replaces, instead of the whole folder: the DX
     // compiler beside the Core belongs to the launcher and is not part of a Core update. The restore
@@ -767,7 +767,7 @@ bool UpdateService::applyCore(const QString& staged, const ReleasePart& part, co
     };
     if (!copyTo(recent)) {
         removeTree(recent);
-        return fail(QStringLiteral("Could not copy the current XSEmu Nova aside, so nothing was replaced."));
+        return fail(QStringLiteral("Could not copy the current VIctory-NVIDIA aside, so nothing was replaced."));
     }
     if (keepProven && !copyTo(previous)) {
         removeTree(recent);
@@ -945,7 +945,7 @@ void UpdateService::noteEmulatorStarted()
         return;
     removeTree(previous);
     m_status.corePreviousKept = false;
-    m_status.message = QStringLiteral("XSEmu Nova %1 started, so the previous copy is gone.")
+    m_status.message = QStringLiteral("VIctory-NVIDIA %1 started, so the previous copy is gone.")
                            .arg(m_status.installedCore.isEmpty() ? QStringLiteral("(version unknown)") : m_status.installedCore);
     emit changed();
 }
@@ -955,7 +955,7 @@ bool UpdateService::restorePreviousCore(QString* error)
     const QString previous = previousCoreDir();
     if (!QFileInfo::exists(previous)) {
         if (error)
-            *error = QStringLiteral("There is no previous XSEmu Nova to go back to.");
+            *error = QStringLiteral("There is no previous VIctory-NVIDIA to go back to.");
         return false;
     }
     if (!m_gate.isFree()) {
@@ -995,7 +995,7 @@ bool UpdateService::restorePreviousCore(QString* error)
     removeTree(previous);
     forgetCoreAnswer();
     refresh();
-    m_status.message = QStringLiteral("The previous XSEmu Nova (%1) is back.")
+    m_status.message = QStringLiteral("The previous VIctory-NVIDIA (%1) is back.")
                            .arg(m_status.installedCore.isEmpty() ? QStringLiteral("version unknown") : m_status.installedCore);
     emit changed();
     return true;

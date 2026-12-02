@@ -124,6 +124,7 @@ struct RunnerSpec {
         QString label;       // what the step does, for the Warm-up page ("Building pipelines")
         QStringList needs;   // files (tokens allowed) that must exist and be non-empty; else this step and the rest are skipped
         QString nothingNote; // why there is nothing to do when the check finds nothing or needs are missing
+        QString progressFile; // (tokens allowed) a file the step adds a line to per item done: its new lines are progress
     };
     QList<PrecacheStep> precache; // third-party steps; Core uses its built-in warm-up protocol
     QString precacheMethod;
@@ -220,14 +221,14 @@ struct Game;
 
 namespace Runners {
 
-// The launcher's own Core (XSEmu Nova). A saved choice naming a runner no longer in the list, such
-// as the removed legacy Core ("xsemu"), falls back to it.
-inline constexpr const char* XSEmuCore = "xsemu-core";
+// The default runner. A saved choice naming a runner no longer in the list, such as the removed
+// XSEmu Nova ("xsemu-core") or legacy Core ("xsemu"), falls back to it.
+inline constexpr const char* VictoryNvidia = "victory-nvidia";
 // The PS5 runner: games found as PS5 folders always run with it.
 inline constexpr const char* KytyPS5 = "kytyps5";
 // The VIctory-NVIDIA tag the bundled Core is built from; UPSTREAM.md says how to move it.
 inline constexpr const char* kCoreBaseTag = "v2026.11.29.04";
-// The runner a game uses when its own choice says nothing about it: the XSEmu Core.
+// The runner a game uses when its own choice says nothing about it: VIctory-NVIDIA.
 const char* defaultRunnerId();
 
 const QList<RunnerSpec>& curated();
@@ -289,11 +290,11 @@ Recommendation recommend(quint32 gpuVendorId, const QString& gpuName, quint64 vr
             if (r.recommendFor == want && ramBytes >= r.recommendMinRamBytes && installable(r.id))
                 return {r.id, QStringLiteral("Recommended for %1: %2.").arg(gpu, r.recommendWhy)};
         }
-        return {QLatin1String(defaultRunnerId()), QStringLiteral("No runner for %1 GPUs can be installed on this PC yet, so XSEmu Nova runs games on %2.").arg(vendorName(gpuVendorId), gpu)};
+        return {QLatin1String(defaultRunnerId()), QStringLiteral("No runner for %1 GPUs can be installed on this PC yet, so VIctory-NVIDIA runs games on %2.").arg(vendorName(gpuVendorId), gpu)};
     }
     if (gpuVendorId == 0)
-        return {QLatin1String(defaultRunnerId()), QStringLiteral("The GPU could not be identified, so XSEmu Nova is the safe choice.")};
-    return {QLatin1String(defaultRunnerId()), QStringLiteral("XSEmu Nova supports %1; the other runners are tuned for AMD or NVIDIA GPUs.").arg(gpu)};
+        return {QLatin1String(defaultRunnerId()), QStringLiteral("The GPU could not be identified, so VIctory-NVIDIA is the default.")};
+    return {QLatin1String(defaultRunnerId()), QStringLiteral("VIctory-NVIDIA is the default runner for %1.").arg(gpu)};
 }
 
 }

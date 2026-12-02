@@ -272,51 +272,6 @@ QList<RunnerSpec> build()
 {
     QList<RunnerSpec> list;
 
-    // The XSEmu Core: the launcher's own emulator, built from core/ (the VIctory-NVIDIA tree at the
-    // tag named here and in UPSTREAM.md) and shipped beside the launcher as core\XSEmuCore.exe. It runs
-    // as a program of its own, so it is started the way VIctory-NVIDIA is: `play <game> --series-s`,
-    // its paths in VICTORY_*, an own window we dock beside (it may never be reparented: its game
-    // window lives on its own thread and its keyboard input is gated on that window being in front).
-    RunnerSpec x;
-    x.id = QLatin1String(XSEmuCore);
-    x.name = QStringLiteral("XSEmu Nova");
-    x.summary = QStringLiteral("Built in. Direct-to-GPU shaders, DLSS and frame generation, with this build's fixes. The default.");
-    x.repo = QStringLiteral("zortos293/xsemu");
-    x.author = QStringLiteral("XSEmu");
-    x.licence = QStringLiteral("GPL-3.0-or-later");
-    x.note = QStringLiteral("Starts as Series S. On Windows 10 its first start offers Microsoft's newer Direct3D 12 runtime; "
-                            "DLSS, frame generation and the other switches are in its own F1 menu.");
-    x.windowsOnly = true;
-    x.install = RunnerSpec::Install::Bundled;
-    x.executable = QStringLiteral("XSEmuCore.exe");
-    // `victory play` takes the console as an argument, and every VICTORY_* variable it was started
-    // with is cleared before the game starts: what is not read by `play` itself has to be a switch.
-    x.consoleOnly = QStringLiteral("lockhart");
-    x.launchArgs = {QStringLiteral("play"), QStringLiteral("{gameExe}"), QStringLiteral("--series-s")};
-    x.environment = {{QStringLiteral("VICTORY_HOME"), QStringLiteral("{runnerDir}")},
-                     {QStringLiteral("VICTORY_GAME_DIR"), QStringLiteral("{gameExeDir}")},
-                     {QStringLiteral("VICTORY_CACHE_DIR"), QStringLiteral("{runnerDir}/cache")},
-                     {QStringLiteral("VICTORY_DATA_DIR"), QStringLiteral("{runnerDir}/data")},
-                     {QStringLiteral("VICTORY_PIPELINE_BOOK"), QStringLiteral("1")},
-                     {QStringLiteral("VICTORY_HOST_WAVE"), QStringLiteral("32")}};
-    x.clearEnvironment = {QStringLiteral("VICTORY_CONFIG"), QStringLiteral("VICTORY_KEYS")};
-    x.settings = {{QStringLiteral("fps"), QStringLiteral("Frame rate cap"),
-                   QStringLiteral("VICTORY_FRAME_INTERVAL_US: the rate frames begin at, over whatever the F1 menu saved. 30 is the title's own rate."),
-                   {QStringLiteral("Default (no cap)"), QStringLiteral("30"), QStringLiteral("60"), QStringLiteral("120")},
-                   {QString(), QStringLiteral("33333"), QStringLiteral("16667"), QStringLiteral("8333")},
-                   {}, {QStringLiteral("--set"), QStringLiteral("VICTORY_FRAME_INTERVAL_US={value}")}}};
-    x.cacheDir = QStringLiteral("{runnerDir}/cache");
-    x.precache = {{{QStringLiteral("warm")}, QStringLiteral("victory-warm"), false,
-                   RunnerSpec::PrecacheCancel::Kill, QStringLiteral("Building pipelines"),
-                   {QStringLiteral("{cacheDir}/pipelines/known-pipelines.bin")},
-                   QStringLiteral("Play once with XSEmu Nova to record pipelines, then warm up.")}};
-    x.precacheNote = QStringLiteral("Builds pipelines recorded while playing with XSEmu Nova. Play once before starting a pre-cache.");
-    x.precacheMethod = QStringLiteral("XSEmuCore.exe warm");
-    x.stop = RunnerSpec::Stop::CloseWindow;
-    x.stopGraceMs = 10000;
-    x.embed = RunnerSpec::Embed::Docked;
-
-    list << x;
 
     RunnerSpec nv;
     nv.id = QStringLiteral("victory-nvidia");
@@ -325,7 +280,7 @@ QList<RunnerSpec> build()
     nv.badge = QStringLiteral("NVIDIA RTX");
     nv.recommendFor = RunnerSpec::Vendor::Nvidia;
     nv.recommendWhy = QStringLiteral("VIctory-NVIDIA is tuned for NVIDIA RTX GPUs");
-    nv.summary = QStringLiteral("VIctory fork for NVIDIA RTX, with DLSS and optional frame generation.");
+    nv.summary = QStringLiteral("VIctory fork for NVIDIA RTX, with DLSS and optional frame generation. The default.");
     nv.licence = QStringLiteral("GPL-3.0");
     nv.note = QStringLiteral("Starts in Series S mode. DLSS needs NVIDIA's files, which this release does not include. "
                              "The runner can fetch optional graphics components itself, including the Direct3D 12 runtime on Windows 10.");
@@ -360,6 +315,8 @@ QList<RunnerSpec> build()
                     QStringLiteral("Play once with VIctory-NVIDIA to record pipelines, then warm up.")}};
     nv.precacheNote = QStringLiteral("Builds pipelines recorded while playing with VIctory-NVIDIA. Play once before starting a pre-cache.");
     nv.precacheMethod = QStringLiteral("victory.exe warm");
+    // `warm` prints a line only every 1000 pipelines; the file it adds each made one to moves the bar between
+    nv.precache.first().progressFile = QStringLiteral("{cacheDir}/pipelines/warm-done.txt");
     list << nv;
 
     // KytyPS5: a PlayStation 5 translation layer, so the only runner here for PS5 games (and only for
@@ -412,7 +369,7 @@ QList<RunnerSpec> build()
 //   "cacheDir": "..."}, "fake-source": {"commit": "...", "repo": "file:///...", "buildSteps": [[...]],
 //   "artifacts": {"built": "in-bin"}}}
 // {"keep": true} keeps the curated pin and only lifts the Windows-only limit.
-// the runner a feed names as the default, so the tests can play a Core without core\XSEmuCore.exe
+// the runner a feed names as the default, so the tests can play a stand-in Core
 static QByteArray& feedDefault()
 {
     static QByteArray id;
@@ -549,7 +506,7 @@ const char* defaultRunnerId()
 {
     // A player's stored choice always wins over this.
     curated();
-    return feedDefault().isEmpty() ? XSEmuCore : feedDefault().constData();
+    return feedDefault().isEmpty() ? VictoryNvidia : feedDefault().constData();
 }
 
 const RunnerSpec& forGame(const RunnerSpec* chosen, const Game& game)

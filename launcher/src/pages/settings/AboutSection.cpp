@@ -106,7 +106,7 @@ QWidget* SettingsSections::about(Services& s)
             lines << QStringLiteral("Version not asked yet: the emulator is busy.");
         else
             lines << (answer.version.isEmpty() ? QStringLiteral("No version reported.") : answer.version)
-                  << (answer.capable ? QStringLiteral("Ready for the launcher.") : QStringLiteral("This XSEmu Nova build is too old for the launcher: Play and Warm-up stay off."));
+                  << (answer.capable ? QStringLiteral("Ready for the launcher.") : QStringLiteral("This VIctory-NVIDIA build is too old for the launcher: Play and Warm-up stay off."));
         if (other.busy())
             lines << other.reason();
         if (AppSettings::emulatorPathFromEnvironment())
@@ -130,7 +130,7 @@ QWidget* SettingsSections::about(Services& s)
     SettingsShare::addSettingsRows(sec, s);
 
     sec.caps(QStringLiteral("Credits"));
-    auto* credits = new Label(QStringLiteral("XSEmu Nova is built on <b>VIctory-NVIDIA</b> and the VIctory projects it comes from. XSEmu started from <b>XCL</b>, "
+    auto* credits = new Label(QStringLiteral("Xbox games run with <b>VIctory-NVIDIA</b> and the VIctory projects it comes from. XSEmu started from <b>XCL</b>, "
                                              "the Xbox Series compatibility layer by the xcl-dev contributors (GPL-3.0-or-later). PS5 games run with "
                                              "<b>KytyPS5</b> (GPL-2.0), downloaded from its own releases."),
                               Label::Style::Body);

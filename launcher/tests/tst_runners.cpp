@@ -54,7 +54,6 @@ private slots:
     void initTestCase();
     void curatedList();
     void precacheCapability();
-    void bundledCoreContract();
     void parsers_data();
     void parsers();
     void installsReleaseAsset();
@@ -220,17 +219,16 @@ void TestRunners::initTestCase()
 void TestRunners::curatedList()
 {
     const QList<RunnerSpec>& list = Runners::curated();
-    // the launcher's Core first, then VIctory-NVIDIA and KytyPS5; the feed adds the tests' stand-ins after them
-    QCOMPARE(list.first().id, QString::fromLatin1(Runners::XSEmuCore));
-    QCOMPARE(list.first().name, QStringLiteral("XSEmu Nova"));
-    QVERIFY(list.first().isBundled());
-    QCOMPARE(list.at(1).id, QStringLiteral("victory-nvidia"));
-    QCOMPARE(list.at(2).id, QString::fromLatin1(Runners::KytyPS5));
+    // VIctory-NVIDIA, then KytyPS5; the feed adds the tests' stand-ins after them
+    QCOMPARE(list.first().id, QString::fromLatin1(Runners::VictoryNvidia));
+    QCOMPARE(list.at(1).id, QString::fromLatin1(Runners::KytyPS5));
+    QVERIFY(!Runners::find(QStringLiteral("xsemu-core"))); // XSEmu Nova is gone
     for (const RunnerSpec& r : list) {
         QVERIFY2(Runners::find(r.id) == &r, qPrintable(r.id));
         QVERIFY2(r.isPinned() || r.shipsWithLauncher(), qPrintable(r.id));
     }
-    QCOMPARE(list.first().consoleOnly, QStringLiteral("lockhart")); // its command line always asks for a Series S
+    // the warm-up's progress also comes from the file `warm` adds each made pipeline to
+    QCOMPARE(list.first().precache.first().progressFile, QStringLiteral("{cacheDir}/pipelines/warm-done.txt"));
 
     // KytyPS5 runs PS5 games only, from its release zip, with `--game <folder>`
     const RunnerSpec* k = Runners::find(QString::fromLatin1(Runners::KytyPS5));
@@ -262,59 +260,6 @@ void TestRunners::precacheCapability()
              QStringLiteral("Example Port has no shader pre-cache; it builds what it needs while the game runs."));
 }
 
-// The bundled XSEmu Core is the launcher's own emulator, built from core/: it ships beside the
-// launcher, runs as a program of its own, and is started with VIctory-NVIDIA's command line.
-void TestRunners::bundledCoreContract()
-{
-    const RunnerSpec* core = Runners::find(Runners::XSEmuCore);
-    QVERIFY(core);
-    QCOMPARE(core->install, RunnerSpec::Install::Bundled);
-    QVERIFY(core->isBundled());
-    QVERIFY(core->shipsWithLauncher());
-    QVERIFY(!core->speaksCoreProtocol());
-    QCOMPARE(core->executable, QStringLiteral("XSEmuCore.exe"));
-    QCOMPARE(core->repo, QStringLiteral("zortos293/xsemu"));
-    QVERIFY(core->windowsOnly);
-    // its command line always asks for a Series S, so the launcher says so and writes no console choice
-    QCOMPARE(core->consoleOnly, QStringLiteral("lockhart"));
-    QCOMPARE(core->stop, RunnerSpec::Stop::CloseWindow);
-    QCOMPARE(core->embed, RunnerSpec::Embed::Docked);
-    QVERIFY(!core->canPause && !core->canOverlay);
-    QCOMPARE(core->precache.size(), 1);
-    QCOMPARE(core->precache.first().args, QStringList{QStringLiteral("warm")});
-
-    // it is a file in the launcher's own folder, not something that is installed
-    QCOMPARE(core->bundledProgram(), QDir(Paths::coreDir()).filePath(QStringLiteral("XSEmuCore.exe")));
-    QCOMPARE(core->pinnedVersion(), QString());
-    QVERIFY(!core->isPinned());
-
-    const QString game = QDir::toNativeSeparators(QStringLiteral("C:/Games/My Dump/game_scarlett_master.exe"));
-    const auto tokens = core->tokens(QStringLiteral("C:/Games/My Dump"), game, QStringLiteral("7952987A"), QStringLiteral("lockhart"), 0);
-    QCOMPARE(core->runArguments(tokens, {}, {}), (QStringList{QStringLiteral("play"), game, QStringLiteral("--series-s")}));
-    // its frame cap is an argument: `victory play` clears the VICTORY_* variables it was started with
-    QCOMPARE(core->runArguments(tokens, {}, {{QStringLiteral("fps"), QStringLiteral("16667")}}),
-             (QStringList{QStringLiteral("play"), game, QStringLiteral("--series-s"), QStringLiteral("--set"),
-                          QStringLiteral("VICTORY_FRAME_INTERVAL_US=16667")}));
-
-    qputenv("VICTORY_CONFIG", "C:/somewhere/victory.toml");
-    qputenv("VICTORY_KEYS", "C:/somewhere/keys.ini");
-    const QProcessEnvironment env = core->processEnvironment(tokens, {}, false, {});
-    // {runnerDir} is native; the spec's "/cache" stays as written, as it does for the VIctory forks
-    const QString runnerDir = QDir::toNativeSeparators(Paths::runnerDir(Runners::XSEmuCore));
-    QCOMPARE(env.value(QStringLiteral("VICTORY_HOME")), runnerDir);
-    QCOMPARE(env.value(QStringLiteral("VICTORY_GAME_DIR")), QDir::toNativeSeparators(QFileInfo(game).absolutePath()));
-    QCOMPARE(env.value(QStringLiteral("VICTORY_CACHE_DIR")), runnerDir + QStringLiteral("/cache"));
-    QCOMPARE(env.value(QStringLiteral("VICTORY_DATA_DIR")), runnerDir + QStringLiteral("/data"));
-    QCOMPARE(env.value(QStringLiteral("VICTORY_PIPELINE_BOOK")), QStringLiteral("1"));
-    QCOMPARE(env.value(QStringLiteral("VICTORY_HOST_WAVE")), QStringLiteral("32"));
-    // play refuses keys it was not given and stops on a config file that is not there: neither is passed on
-    QVERIFY(!env.contains(QStringLiteral("VICTORY_CONFIG")));
-    QVERIFY(!env.contains(QStringLiteral("VICTORY_KEYS")));
-    qunsetenv("VICTORY_CONFIG");
-    qunsetenv("VICTORY_KEYS");
-
-}
-
 void TestRunners::parsers_data()
 {
     QTest::addColumn<QString>("parser");
@@ -328,6 +273,7 @@ void TestRunners::parsers_data()
     QTest::newRow("victory shaders done") << "victory-shaders" << "41906 shaders in the cache, 3 do not translate, 95 s" << qint64(41906) << qint64(41906);
     QTest::newRow("victory warm header") << "victory-warm" << "9000 pipelines known, 7000 made before (last run), 4 bad; 1996 to make, 16 processes" << qint64(0) << qint64(1996);
     QTest::newRow("victory warm tick") << "victory-warm" << "500 of 1996, 40 s" << qint64(500) << qint64(1996);
+    QTest::newRow("victory library tick") << "victory-warm" << "250 of 1996 in the library, 52 s" << qint64(250) << qint64(1996);
     QTest::newRow("warm-jobs tick") << "victory-warm-jobs" << "   12 s  2000 shaders" << qint64(2000) << qint64(-1);
     QTest::newRow("warm-jobs summary") << "victory-warm-jobs" << "warm         4210 translated, 3 refused; 812 compute pipelines, 0 refused; 0 omitted by ray-tracing mode; 7 s"
                                     << qint64(4210) << qint64(4210);

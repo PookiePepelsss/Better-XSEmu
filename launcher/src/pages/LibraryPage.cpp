@@ -566,8 +566,8 @@ void LibraryPage::refreshState()
         m_bannerHeld->setVisible(held > 0);
         m_bannerHeld->setText(QStringLiteral("%1 held").arg(Format::gigabytes(held)));
         m_bannerHeld->setTone(Theme::Tone::Warning);
-        m_bannerHero->setLine(paused ? QStringLiteral("A paused game keeps its memory. Warm-ups and other games wait until you stop it, because only one XSEmu Nova process runs at a time.")
-                                     : QStringLiteral("Warm-ups and other games wait until you stop it, because only one XSEmu Nova process runs at a time."));
+        m_bannerHero->setLine(paused ? QStringLiteral("A paused game keeps its memory. Warm-ups and other games wait until you stop it, because only one VIctory-NVIDIA process runs at a time.")
+                                     : QStringLiteral("Warm-ups and other games wait until you stop it, because only one VIctory-NVIDIA process runs at a time."));
         m_resume->setText(paused ? QStringLiteral("Resume") : QStringLiteral("Back to game"));
         m_resume->setIconName(paused ? QStringLiteral("play-bold") : QString());
         m_resume->setVisible(st != EmulatorController::State::Stopping);

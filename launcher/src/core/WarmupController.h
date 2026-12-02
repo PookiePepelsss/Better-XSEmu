@@ -148,6 +148,8 @@ private:
     bool m_cancelRequested = false;
     QElapsedTimer m_clock;
     QElapsedTimer m_stepClock;
+    qint64 m_fileOffset = 0; // how far the step's progress file was read, and the lines added since it began
+    qint64 m_fileLines = 0;
     RunnerManager* m_runners = nullptr;
     const RunnerSpec* m_spec = nullptr; // the runner of this pre-cache; nullptr: XSEmu's warm-up
     QString m_profile;                  // XSEmu's warm-up: the run profile identity it started with

@@ -14,6 +14,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QTimer>
 
 namespace {
 constexpr int kStderrTail = 40;
@@ -90,7 +91,7 @@ QString WarmupController::checkStart(const Game& forGame) const
 {
     const RunnerSpec& spec = runnerFor(forGame);
     if (spec.speaksCoreProtocol() && !m_settings.xsemuWarmup())
-        return QStringLiteral("The XSEmu Nova warm-up is turned off in this build.");
+        return QStringLiteral("The VIctory-NVIDIA warm-up is turned off in this build.");
     if (!m_gate.isFree())
         return m_gate.blockedReason(ProcessGate::Action::StartWarmup);
     if (const ProcessGate::External other = m_gate.external(); other.busy())
@@ -98,7 +99,7 @@ QString WarmupController::checkStart(const Game& forGame) const
     if (!spec.speaksCoreProtocol()) {
         // a program of its own: the pre-cache is its own steps, and nothing runs if it has none
         if (!m_runners || !m_runners->isRunnable(spec.id))
-            return QStringLiteral("%1 is not installed. Install it on the Runners page, or set this game to run with XSEmu Nova.").arg(spec.name);
+            return QStringLiteral("%1 is not installed. Install it on the Runners page, or set this game to run with VIctory-NVIDIA.").arg(spec.name);
         // a program that ships with the launcher is installed by nothing: say where it should be
         if (spec.isBundled()) {
             if (const QString program = m_runners->status(spec.id).executable; !QFileInfo::exists(program))
@@ -161,7 +162,7 @@ bool WarmupController::start(bool full, const Game& forGame, QString* error)
     connect(p, &QProcess::finished, this, [this](int code, QProcess::ExitStatus s) { onFinished(code, static_cast<int>(s)); });
     connect(p, &QProcess::errorOccurred, this, [this, p](QProcess::ProcessError e) {
         if (e == QProcess::FailedToStart) {
-            m_error = QStringLiteral("XSEmu Nova could not be started: %1").arg(p->errorString());
+            m_error = QStringLiteral("VIctory-NVIDIA could not be started: %1").arg(p->errorString());
             onFinished(-1, static_cast<int>(QProcess::CrashExit));
         }
     });
@@ -290,7 +291,7 @@ WarmupRun WarmupController::classify(int exitCode, bool crashed, const std::opti
     r.result = WarmupRun::Result::Failed;
     r.message = error;
     if (r.message.isEmpty())
-        r.message = crashed ? QStringLiteral("XSEmu Nova stopped unexpectedly.") : QStringLiteral("XSEmu Nova ended with exit code %1.").arg(exitCode);
+        r.message = crashed ? QStringLiteral("VIctory-NVIDIA stopped unexpectedly.") : QStringLiteral("VIctory-NVIDIA ended with exit code %1.").arg(exitCode);
     return r;
 }
 
@@ -383,6 +384,32 @@ void WarmupController::startRunnerStep()
             onRunnerStepFinished(-1, static_cast<int>(QProcess::CrashExit));
         }
     });
+    if (!step.progressFile.isEmpty()) {
+        // lines the step adds to its progress file are items done: read once a second from where the
+        // last read stopped, so a step that prints rarely still moves the bar
+        const QString file = RunnerSpec::expand(step.progressFile, tokens);
+        m_fileOffset = QFileInfo(file).size();
+        m_fileLines = 0;
+        auto* poll = new QTimer(p); // goes with the step's process
+        connect(poll, &QTimer::timeout, this, [this, file] {
+            QFile f(file);
+            if (!f.open(QIODevice::ReadOnly) || f.size() <= m_fileOffset || !f.seek(m_fileOffset))
+                return;
+            const QByteArray added = f.read(f.size() - m_fileOffset);
+            m_fileOffset += added.size();
+            m_fileLines += added.count('\n');
+            if (m_fileLines <= m_progress.done)
+                return;
+            m_progress.done = m_progress.total > 0 ? qMin(m_fileLines, m_progress.total) : m_fileLines;
+            const double stepS = m_stepClock.elapsed() / 1000.0;
+            m_progress.keysPerS = stepS > 1 ? m_progress.done / stepS : 0;
+            if (m_progress.keysPerS > 0 && m_progress.total > m_progress.done)
+                m_progress.etaS = qint64((m_progress.total - m_progress.done) / m_progress.keysPerS + 0.5);
+            m_progress.elapsedS = m_clock.elapsed() / 1000.0;
+            emit progressChanged();
+        });
+        poll->start(1000);
+    }
     emit progressChanged();
     p->startTree(program, RunnerSpec::expand(step.args, tokens));
 }

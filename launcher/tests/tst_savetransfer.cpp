@@ -51,7 +51,7 @@ private slots:
                 ++usable;
         }
         // the legacy Core keeps the XCL layout; the bundled XSEmu Core is a VIctory-lineage profile
-        QCOMPARE(usable, 4); // the legacy stand-in, XSEmu Nova, VIctory-NVIDIA and fake-source
+        QCOMPARE(usable, 3); // the legacy stand-in, VIctory-NVIDIA and fake-source
         QCOMPARE(targets.size(), Runners::curated().size());
         QVERIFY(!QDir(temp.filePath(QStringLiteral("runners"))).exists());
     }

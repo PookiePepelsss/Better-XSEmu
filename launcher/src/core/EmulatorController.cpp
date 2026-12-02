@@ -308,10 +308,10 @@ bool EmulatorController::startRunner(const RunnerSpec& spec, const Game& game, Q
     m_killTimer.setInterval(spec.stopGraceMs);
     setState(State::Booting);
     QStringList args = spec.runArguments(tokens, choices, overrides);
-    // XSEmu Nova reads keyboard and mouse from its own switch, not the xcl.toml the legacy core
+    // VIctory-NVIDIA reads keyboard and mouse from its own switch, not the xcl.toml the legacy core
     // reads: the launcher's choice (this game's, else the Input page's, on by default) goes as one, or
     // changing it in the launcher did nothing.
-    if (spec.id == QLatin1String(Runners::XSEmuCore)) {
+    if (spec.id == QLatin1String(Runners::VictoryNvidia)) {
         QVariant kbm = overrides.value(QStringLiteral("keyboard_mouse"));
         if (!kbm.isValid())
             kbm = LaunchConfig::typed(QStringLiteral("keyboard_mouse"), m_settings.xclDefault(QStringLiteral("keyboard_mouse")));
@@ -524,7 +524,7 @@ void EmulatorController::onFinished(int exitCode, int exitStatus)
         info.message = !error.isEmpty() ? error : (code == 0 ? QString() : m_recentOutput.mid(qMax(0, int(m_recentOutput.size()) - 3)).join(QLatin1Char('\n')));
     } else if (exitCode == -1 && exitStatus == static_cast<int>(QProcess::CrashExit) && m_process && m_process->error() == QProcess::FailedToStart) {
         info.kind = ExitInfo::Kind::Error;
-        info.message = QStringLiteral("XSEmu Nova could not be started: %1").arg(m_process->errorString());
+        info.message = QStringLiteral("VIctory-NVIDIA could not be started: %1").arg(m_process->errorString());
     } else {
         info.kind = ExitInfo::Kind::Crash;
     }
