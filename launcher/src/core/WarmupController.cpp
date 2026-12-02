@@ -156,6 +156,7 @@ bool WarmupController::start(bool full, const Game& forGame, QString* error)
     }
 
     auto* p = new ProcessTree(this);
+    p->setBackground();
     m_process = p;
     p->setProcessEnvironment(LaunchConfig::runEnvironment(QProcessEnvironment::systemEnvironment(), m_settings, forGame.titleId()));
     p->setWorkingDirectory(QFileInfo(m_settings.emulatorPath()).absolutePath());
@@ -368,6 +369,7 @@ void WarmupController::startRunnerStep()
     }
 
     auto* p = new ProcessTree(this);
+    p->setBackground();
     m_process = p;
     // the game's choices reach a pre-cache the way they reach a run: its environment only, since
     // the pre-cache command line is the runner's own

@@ -36,6 +36,23 @@ ProcessTree::ProcessTree(QObject* parent)
     connect(this, &QProcess::started, this, &ProcessTree::onStarted);
 }
 
+void ProcessTree::setBackground()
+{
+#ifdef Q_OS_WIN
+    setCreateProcessArgumentsModifier([](QProcess::CreateProcessArguments* args) {
+        args->flags |= CREATE_SUSPENDED | CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS;
+    });
+    if (m_job) {
+        JOBOBJECT_CPU_RATE_CONTROL_INFORMATION rate{};
+        rate.ControlFlags = JOB_OBJECT_CPU_RATE_CONTROL_ENABLE | JOB_OBJECT_CPU_RATE_CONTROL_HARD_CAP;
+        rate.CpuRate = 7500; // hundredths of a percent of all cores
+        SetInformationJobObject(m_job, JobObjectCpuRateControlInformation, &rate, sizeof(rate));
+    }
+#else
+    setChildProcessModifier([] { ::setpgid(0, 0); ::nice(10); });
+#endif
+}
+
 ProcessTree::~ProcessTree()
 {
     if (state() != QProcess::NotRunning) {
