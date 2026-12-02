@@ -47,7 +47,7 @@ QWidget* SettingsSections::input(Services& s)
     const SettingsKit::Section sec = SettingsKit::makeSection(
         QStringLiteral("Input"), QStringLiteral("Keyboard, mouse and controller. In fullscreen, Esc leaves fullscreen; in a window it goes to the game."));
     sec.caps(QStringLiteral("Keys"));
-    sec.row(QStringLiteral("XSEmu the emulator's menu"), QStringLiteral("DLSS, frame generation, resolution and the emulator's other switches."), SettingsKit::keyCap(QStringLiteral("F1")));
+    sec.row(QStringLiteral("NovaEmu the emulator's menu"), QStringLiteral("DLSS, frame generation, resolution and the emulator's other switches."), SettingsKit::keyCap(QStringLiteral("F1")));
     sec.row(QStringLiteral("Fullscreen"), {}, SettingsKit::keyCap(QStringLiteral("F11")));
     sec.row(QStringLiteral("Leave fullscreen"), QStringLiteral("In a window, Esc goes to the game."), SettingsKit::keyCap(QStringLiteral("Esc")));
 

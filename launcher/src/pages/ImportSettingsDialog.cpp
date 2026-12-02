@@ -319,7 +319,7 @@ void SettingsImport::fromFile(QWidget* window, Services& s, const QString& path,
 {
     QFile f(path);
     if (f.size() > kMaxFile) {
-        showError(window, QStringLiteral("%1 is too large to be an XSEmu settings profile.").arg(QFileInfo(path).fileName()));
+        showError(window, QStringLiteral("%1 is too large to be a NovaEmu settings profile.").arg(QFileInfo(path).fileName()));
         return;
     }
     if (!f.open(QIODevice::ReadOnly)) {
@@ -332,7 +332,7 @@ void SettingsImport::fromFile(QWidget* window, Services& s, const QString& path,
 void SettingsImport::chooseFile(QWidget* window, Services& s, const QString& titleId)
 {
     const QString path = QFileDialog::getOpenFileName(window, QStringLiteral("Import settings"), {},
-                                                      QStringLiteral("XSEmu settings (*.%1);;All files (*)").arg(QLatin1String(SettingsProfile::kFileSuffix)));
+                                                      QStringLiteral("NovaEmu settings (*.%1);;All files (*)").arg(QLatin1String(SettingsProfile::kFileSuffix)));
     if (!path.isEmpty())
         fromFile(window, s, path, titleId);
 }

@@ -320,10 +320,9 @@ void Dropdown::paintEvent(QPaintEvent*)
     if (!isEnabled())
         p.setOpacity(Metrics::DisabledOpacity);
     const bool hover = underMouse() && isEnabled();
-    // a filled button, no edge and no ring: brighter under the mouse, brighter still while open
+    // a filled button: brighter under the mouse; opening it changes nothing, the list takes its colour
     p.setPen(Qt::NoPen);
-    // resting fill, easing to the hover fill; open, the list's card colour, which it joins
-    p.setBrush(m_open ? c.surface : Motion::mix(c.well, c.raised, isEnabled() ? m_hoverT->value() : 0));
+    p.setBrush(fill());
     // one shape with the list while open: square where the list meets it, round on the far side
     if (m_open)
         p.drawPath(joinedShape(QRectF(rect()), m_above));
@@ -361,11 +360,17 @@ void Dropdown::paintEvent(QPaintEvent*)
     Icon::paint(p, chevron, QStringLiteral("chevron-down"), m_open || hover ? c.text : c.text2, 12);
 }
 
+QColor Dropdown::fill() const
+{
+    const Palette& c = Theme::instance().palette();
+    return Motion::mix(c.well, c.raised, isEnabled() ? m_hoverT->value() : 0);
+}
+
 bool Dropdown::event(QEvent* e)
 {
     if (e->type() == QEvent::Enter)
         m_hoverT->to(1);
-    else if (e->type() == QEvent::Leave)
+    else if (e->type() == QEvent::Leave && !m_open) // the pointer going to the open list keeps the button's colour
         m_hoverT->to(0);
     return QComboBox::event(e);
 }
@@ -393,6 +398,10 @@ void Dropdown::showPopup()
             edge->setObjectName(QStringLiteral("dropEdge"));
         }
         edge->setSquareTop(!m_above);
+        // the list in the button's own colour, so opening it changes no colour
+        const QString bg = QStringLiteral("background: %1;").arg(fill().name(QColor::HexArgb));
+        list->setStyleSheet(bg);
+        view()->setStyleSheet(QStringLiteral("QAbstractItemView { %1 }").arg(bg));
         edge->setGeometry(0, 0, w, list->height());
         edge->raise();
         edge->show();
@@ -417,6 +426,7 @@ void Dropdown::hidePopup()
             rows->setRowHidden(row, false);
     }
     m_open = false;
+    m_hoverT->to(underMouse() ? 1 : 0);
     update();
 }
 

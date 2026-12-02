@@ -225,13 +225,13 @@ void confirmInstall(QWidget* window, Services& s, const QString& runnerId, std::
     d->setIcon(QStringLiteral("download"), int(Theme::Tone::Accent));
     d->setTitle(QStringLiteral("%1 %2?").arg(update ? QStringLiteral("Update") : QStringLiteral("Install"), spec->name));
     auto* lead = new Label(spec->custom ? QStringLiteral("This project and its dependencies can run code during the build. Continue only if you trust the pinned source.")
-                                       : build ? (newer ? QStringLiteral("XSEmu Launcher fetches the newer source and builds it on this PC; the copy you have keeps working until that finishes.")
-                                               : repair ? QStringLiteral("XSEmu Launcher builds the version you have again on this PC; what is left of it keeps working until that finishes.")
-                                                        : spec->buildsFromArchive() ? QStringLiteral("XSEmu Launcher downloads the pinned source archive, checks it against its SHA-256 and only then builds it on this PC.")
-                                                                             : QStringLiteral("XSEmu Launcher downloads the pinned source and builds it on this PC."))
-                                               : (newer ? QStringLiteral("XSEmu Launcher downloads the newer release and checks it before it replaces the copy you have.")
-                                                  : repair ? QStringLiteral("XSEmu Launcher downloads the version you have again and checks it before it replaces what is left.")
-                                                           : QStringLiteral("XSEmu Launcher downloads the pinned release and checks it against its SHA-256 before anything runs.")),
+                                       : build ? (newer ? QStringLiteral("NovaEmu fetches the newer source and builds it on this PC; the copy you have keeps working until that finishes.")
+                                               : repair ? QStringLiteral("NovaEmu builds the version you have again on this PC; what is left of it keeps working until that finishes.")
+                                                        : spec->buildsFromArchive() ? QStringLiteral("NovaEmu downloads the pinned source archive, checks it against its SHA-256 and only then builds it on this PC.")
+                                                                             : QStringLiteral("NovaEmu downloads the pinned source and builds it on this PC."))
+                                               : (newer ? QStringLiteral("NovaEmu downloads the newer release and checks it before it replaces the copy you have.")
+                                                  : repair ? QStringLiteral("NovaEmu downloads the version you have again and checks it before it replaces what is left.")
+                                                           : QStringLiteral("NovaEmu downloads the pinned release and checks it against its SHA-256 before anything runs.")),
                            Label::Style::Small, Theme::Role::Text2);
     lead->setWordWrap(true);
     d->body()->addWidget(lead);
@@ -267,7 +267,7 @@ void confirmInstall(QWidget* window, Services& s, const QString& runnerId, std::
     if ((upstream && !st.updateVerified) || (repair && !st.repairVerified)) {
         d->body()->addSpacing(12);
         d->body()->addWidget(new InfoNote(QStringLiteral("This release publishes no SHA-256, so the download cannot be checked against the publisher's hash. "
-                                                         "XSEmu Launcher still keeps your working copy until the new one is unpacked and its program is found."),
+                                                         "NovaEmu still keeps your working copy until the new one is unpacked and its program is found."),
                                           Theme::Tone::Warning, QStringLiteral("warning")));
     }
 
@@ -485,8 +485,8 @@ void confirmVersion(QWidget* window, Services& s, const QString& runnerId, const
     d->setObjectName(QStringLiteral("confirmVersion"));
     d->setIcon(QStringLiteral("download"), int(Theme::Tone::Accent));
     d->setTitle(QStringLiteral("Install %1 of %2?").arg(label, spec.name));
-    auto* lead = new Label(build ? QStringLiteral("XSEmu Launcher fetches this commit and builds it on this PC. The copy you have keeps working until the build finishes, and is kept for rollback.")
-                                 : QStringLiteral("XSEmu Launcher downloads this release and checks it before it replaces the copy you have. That copy is kept, so you can roll back if it does not work."),
+    auto* lead = new Label(build ? QStringLiteral("NovaEmu fetches this commit and builds it on this PC. The copy you have keeps working until the build finishes, and is kept for rollback.")
+                                 : QStringLiteral("NovaEmu downloads this release and checks it before it replaces the copy you have. That copy is kept, so you can roll back if it does not work."),
                            Label::Style::Small, Theme::Role::Text2);
     lead->setWordWrap(true);
     d->body()->addWidget(lead);
@@ -522,7 +522,7 @@ void confirmVersion(QWidget* window, Services& s, const QString& runnerId, const
     if (release && !version.verified()) {
         d->body()->addSpacing(12);
         d->body()->addWidget(new InfoNote(QStringLiteral("This release publishes no SHA-256, so the download cannot be checked against the publisher's hash. "
-                                                         "XSEmu Launcher still keeps your working copy until the new one is unpacked and its program is found."),
+                                                         "NovaEmu still keeps your working copy until the new one is unpacked and its program is found."),
                                           Theme::Tone::Warning, QStringLiteral("warning")));
     }
 
@@ -718,7 +718,7 @@ void confirmRemoveCustomRunner(QWidget* window, Services& s, const QString& runn
     d->setObjectName(QStringLiteral("removeCustomRunner"));
     d->setIcon(QStringLiteral("trash"), int(Theme::Tone::Warning));
     d->setTitle(QStringLiteral("Remove %1?").arg(spec->name));
-    auto* lead = new Label(QStringLiteral("XSEmu Launcher stops listing it, and games that chose it run with the default runner again, "
+    auto* lead = new Label(QStringLiteral("NovaEmu stops listing it, and games that chose it run with the default runner again, "
                                           "which is the one recommended for this PC. Its files stay where they are: nothing on disk "
                                           "is deleted or moved, so you can add it again from its repository."),
                            Label::Style::Small, Theme::Role::Text2);

@@ -79,6 +79,7 @@ protected:
     bool event(QEvent* e) override;
 
 private:
+    QColor fill() const; // the resting or hover fill, which the open list takes too
     bool m_open = false;
     Tween* m_hoverT = new Tween(this); // the hover fill eases, as a button's does
     bool m_above = false; // the list opened above (no room below)

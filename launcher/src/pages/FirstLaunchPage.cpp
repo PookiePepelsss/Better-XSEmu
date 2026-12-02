@@ -195,7 +195,7 @@ FirstLaunchPage::FirstLaunchPage(Services& services, QWidget* parent)
     , m_s(services)
     , m_steps(new StepIndicator)
     , m_stack(new QStackedWidget)
-    , m_version(new Label(QStringLiteral("XSEmu Launcher %1").arg(QStringLiteral(XSEMU_VERSION)), Label::Style::Small, Theme::Role::Text3))
+    , m_version(new Label(QStringLiteral("NovaEmu %1").arg(QStringLiteral(XSEMU_VERSION)), Label::Style::Small, Theme::Role::Text3))
     , m_back(new Button(QStringLiteral("Back"), Button::Variant::Ghost, Button::Size::Large, QStringLiteral("back")))
     , m_skip(new Button(QStringLiteral("Skip for now"), Button::Variant::Ghost, Button::Size::Large))
     , m_next(new Button(QStringLiteral("Continue"), Button::Variant::Primary, Button::Size::Large))
@@ -213,7 +213,7 @@ FirstLaunchPage::FirstLaunchPage(Services& services, QWidget* parent)
     auto* brand = new QHBoxLayout;
     brand->setSpacing(12);
     brand->addWidget(new BrandMark(28));
-    brand->addWidget(new Label(QStringLiteral("XSEmu Launcher"), Label::Style::SectionTitle));
+    brand->addWidget(new Label(QStringLiteral("NovaEmu"), Label::Style::SectionTitle));
     brand->addStretch(1);
     cv->addLayout(brand);
     cv->addSpacing(32);
@@ -428,7 +428,7 @@ QWidget* FirstLaunchPage::buildFolders()
 {
     QVBoxLayout* c = nullptr;
     QWidget* page = stepPage(FoldersStep, QStringLiteral("Where are your games?"),
-                             QStringLiteral("Pick a folder of extracted titles. XSEmu Launcher looks for games with a MicrosoftGame.config up to three folders deep."), &c);
+                             QStringLiteral("Pick a folder of extracted titles. NovaEmu looks for games with a MicrosoftGame.config up to three folders deep."), &c);
 
     // empty: the drop zone
     m_dropZone = new DropZone;
@@ -678,7 +678,7 @@ void FirstLaunchPage::refreshRunners()
     else if (!hasGame)
         m_runnerContext->setText(QStringLiteral("No game detected. Go back to add a folder, or choose a runner later from Game details."));
     else if (!m_s.hardware.ready())
-        m_runnerContext->setText(QStringLiteral("Detecting your GPU… Foxhound is selected for now unless you choose another runner."));
+        m_runnerContext->setText(QStringLiteral("Detecting your GPU… XCL Nova is selected for now unless you choose another runner."));
     else
         m_runnerContext->setText(rec.reason);
     m_runnerGame->setEnabled(hasGame && !pending && !scanning);

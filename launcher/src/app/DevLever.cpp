@@ -918,7 +918,7 @@ void DevLever::apply(const Options& o, Services& s, MainWindow& w)
             release.launcher.version = QStringLiteral("0.1.0-pre.2");
             release.core.version = QStringLiteral("0.1.0-pre.2");
             shown.release = release;
-            shown.message = QStringLiteral("XSEmu Launcher 0.1.0-pre.2 and the emulator 0.1.0-pre.2 are available.");
+            shown.message = QStringLiteral("NovaEmu 0.1.0-pre.2 and the emulator 0.1.0-pre.2 are available.");
             s.updates.simulateForScreenshot(shown);
             w.settingsPage()->showSection(SettingsPage::Section::Updates);
         }

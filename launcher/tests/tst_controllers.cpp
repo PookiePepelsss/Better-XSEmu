@@ -176,7 +176,7 @@ static QJsonObject lastRecord(const QString& path)
 // made pipeline to, so it moves while the output is quiet
 void TestControllers::quietWarmStillMovesTheBar()
 {
-    const QString id = QString::fromLatin1(Runners::DefaultRunner);
+    const QString id = QStringLiteral("foxhound");
     installFakeRunner(id);
     const RunnerSpec* spec = Runners::find(id);
     const QString pipelines = QDir(spec->resolvedCacheDir()).filePath(QStringLiteral("pipelines"));

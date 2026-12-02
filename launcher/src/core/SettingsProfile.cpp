@@ -456,7 +456,7 @@ Profile fromGame(const AppSettings& settings, const QString& titleId, const QStr
 Profile fromDefaults(const AppSettings& settings)
 {
     Profile p;
-    p.name = QStringLiteral("XSEmu defaults");
+    p.name = QStringLiteral("NovaEmu defaults");
     for (const KeySpec& spec : keys()) {
         if (!spec.defaults || !spec.unavailable.isEmpty())
             continue;
@@ -485,7 +485,7 @@ QString toCode(const Profile& profile)
 Parsed parse(const QByteArray& input)
 {
     if (input.size() > kMaxInput)
-        return failed(QStringLiteral("This is too large to be an XSEmu settings profile."));
+        return failed(QStringLiteral("This is too large to be a NovaEmu settings profile."));
     QByteArray json = input.trimmed();
     if (json.startsWith("\xEF\xBB\xBF"))
         json = json.mid(3).trimmed();
@@ -495,9 +495,9 @@ Parsed parse(const QByteArray& input)
         const QString text = QString::fromUtf8(input);
         const QRegularExpressionMatch m = codeRe.match(text);
         if (!m.hasMatch())
-            return failed(QStringLiteral("This isn't an XSEmu settings code or file. A share code starts with XSEMU1:"));
+            return failed(QStringLiteral("This isn't a NovaEmu settings code or file. A share code starts with XSEMU1:"));
         if (m.captured(1).toInt() > 1)
-            return failed(QStringLiteral("These settings were made with a newer launcher. Update XSEmu to import them."));
+            return failed(QStringLiteral("These settings were made with a newer launcher. Update NovaEmu to import them."));
         QString payload = m.captured(2);
         payload.remove(QLatin1Char('\r')).remove(QLatin1Char('\n'));
         const qsizetype end = m.capturedEnd(0);
@@ -520,15 +520,15 @@ Parsed parse(const QByteArray& input)
         return failed(fromCode ? QStringLiteral("This share code is damaged: what it holds isn't readable.")
                                : error.error != QJsonParseError::NoError
                                ? QStringLiteral("This file isn't readable: %1 at character %2.").arg(error.errorString()).arg(error.offset)
-                               : QStringLiteral("This file isn't an XSEmu settings profile."));
+                               : QStringLiteral("This file isn't a NovaEmu settings profile."));
     const QJsonObject o = doc.object();
     if (o.value(QStringLiteral("schema")).toString() != QLatin1String(kSchema))
-        return failed(QStringLiteral("This isn't an XSEmu settings profile."));
+        return failed(QStringLiteral("This isn't a NovaEmu settings profile."));
     const QJsonValue version = o.value(QStringLiteral("version"));
     if (!version.isDouble() || version.toDouble() != std::floor(version.toDouble()) || version.toDouble() < 1)
         return failed(QStringLiteral("This settings profile is malformed: \"version\" must be a whole number from 1."));
     if (version.toDouble() > kVersion)
-        return failed(QStringLiteral("These settings were made with a newer launcher. Update XSEmu to import them."));
+        return failed(QStringLiteral("These settings were made with a newer launcher. Update NovaEmu to import them."));
     const QJsonValue settings = o.value(QStringLiteral("settings"));
     if (!settings.isUndefined() && !settings.isObject())
         return failed(QStringLiteral("This settings profile is malformed: \"settings\" must be an object."));

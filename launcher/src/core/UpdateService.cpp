@@ -324,12 +324,12 @@ bool UpdateService::canInstall(Part part, QString* why) const
     if (m_status.busy())
         return no(QStringLiteral("An update is already running."));
     if (!m_gate.isFree())
-        return no(QStringLiteral("XSEmu is busy with %1. Stop it before updating.").arg(m_gate.ownerTitle().isEmpty() ? QStringLiteral("a game") : m_gate.ownerTitle()));
+        return no(QStringLiteral("NovaEmu is busy with %1. Stop it before updating.").arg(m_gate.ownerTitle().isEmpty() ? QStringLiteral("a game") : m_gate.ownerTitle()));
     if (const ProcessGate::External other = m_gate.external(); other.busy())
         return no(other.reason());
     if (part == Part::Launcher) {
         if (!m_status.launcherUpdate)
-            return no(QStringLiteral("XSEmu Launcher is up to date."));
+            return no(QStringLiteral("NovaEmu is up to date."));
 #ifndef Q_OS_WIN
         return no(QStringLiteral("The launcher replaces itself on Windows only. On this system, build it from source."));
 #else
@@ -509,7 +509,7 @@ void UpdateService::runCheck(const CheckInputs& in)
         if (had) {
             QStringList parts;
             if (m_status.launcherUpdate)
-                parts << QStringLiteral("XSEmu Launcher %1").arg(found.release.launcher.version);
+                parts << QStringLiteral("NovaEmu %1").arg(found.release.launcher.version);
             if (m_status.coreUpdate)
                 parts << QStringLiteral("The emulator %1").arg(found.release.core.version);
             m_status.message = QStringLiteral("%1 is available.").arg(parts.join(QStringLiteral(" and ")));
@@ -520,7 +520,7 @@ void UpdateService::runCheck(const CheckInputs& in)
         } else {
             m_status.message = asked == 0
                 ? QStringLiteral("No newer release than %1 was found.").arg(launcherVersion())
-                : QStringLiteral("XSEmu Launcher %1 and the emulator %2 are up to date.")
+                : QStringLiteral("NovaEmu %1 and the emulator %2 are up to date.")
                       .arg(launcherVersion(), m_status.installedCore.isEmpty() ? QStringLiteral("(version unknown)") : m_status.installedCore);
             if (!releasedBuild())
                 m_status.message = builtFromSourceNote();
@@ -600,7 +600,7 @@ void UpdateService::runInstall(Part part, const ReleasePart& releasePart)
         return;
     }
     if (const ProcessGate::External other = m_gate.external(); other.busy()) {
-        fail(QStringLiteral("An XSEmu process is running outside the launcher (%1); nothing was replaced.").arg(other.reason()));
+        fail(QStringLiteral("An NovaEmu process is running outside the launcher (%1); nothing was replaced.").arg(other.reason()));
         return;
     }
     const QFileInfo file(asset);
@@ -838,7 +838,7 @@ try {
     # Either separator: the relative path is what decides whether a file is the Core's, and the
     # regex below is what keeps a launcher update from replacing it.
     $rel = $f.FullName.Substring($root.Length).TrimStart('\', '/')
-    if ($rel -match '^core[\\/]') { Note "keeping $rel : XSEmu Core replaces it, not a launcher update"; continue }
+    if ($rel -match '^core[\\/]') { Note "keeping $rel : NovaEmu Core replaces it, not a launcher update"; continue }
     $dest = Join-Path $AppDir $rel
     if (Test-Path -LiteralPath $dest) {
       $bak = Join-Path $Backup $rel
@@ -960,7 +960,7 @@ bool UpdateService::restorePreviousCore(QString* error)
     }
     if (!m_gate.isFree()) {
         if (error)
-            *error = QStringLiteral("XSEmu is running. Stop it before going back to the previous Core.");
+            *error = QStringLiteral("NovaEmu is running. Stop it before going back to the previous Core.");
         return false;
     }
     if (m_status.busy()) {

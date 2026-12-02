@@ -13,7 +13,7 @@
 // is what a fresh install takes. "Update available" is either a pin this launcher moved or a newer
 // release or commit the runner's own repository has (RunnerUpdate); a check never offers a downgrade.
 //
-//   const RunnerSpec* r = Runners::find(QStringLiteral("foxhound"));
+//   const RunnerSpec* r = Runners::find(QStringLiteral("xcl-nova"));
 //   QStringList args = r->expand(r->launchArgs, {{"gameDir", game.folder()}});
 struct RunnerSpec {
     enum class Vendor { Any, Amd, Nvidia };
@@ -223,12 +223,12 @@ namespace Runners {
 
 // The default runner. A saved choice naming a runner no longer in the list, such as the removed
 // VIctory-NVIDIA (taken down), XSEmu Nova or legacy Core, falls back to it.
-inline constexpr const char* DefaultRunner = "foxhound";
+inline constexpr const char* DefaultRunner = "xcl-nova";
 // The PS5 runner: games found as PS5 folders always run with it.
 inline constexpr const char* KytyPS5 = "kytyps5";
 // The VIctory-NVIDIA tag the bundled Core is built from; UPSTREAM.md says how to move it.
 inline constexpr const char* kCoreBaseTag = "v2026.11.29.04";
-// The runner a game uses when its own choice says nothing about it: Foxhound.
+// The runner a game uses when its own choice says nothing about it: XCL Nova.
 const char* defaultRunnerId();
 
 const QList<RunnerSpec>& curated();
@@ -290,11 +290,11 @@ Recommendation recommend(quint32 gpuVendorId, const QString& gpuName, quint64 vr
             if (r.recommendFor == want && ramBytes >= r.recommendMinRamBytes && installable(r.id))
                 return {r.id, QStringLiteral("Recommended for %1: %2.").arg(gpu, r.recommendWhy)};
         }
-        return {QLatin1String(defaultRunnerId()), QStringLiteral("No runner for %1 GPUs can be installed on this PC yet, so Foxhound runs games on %2.").arg(vendorName(gpuVendorId), gpu)};
+        return {QLatin1String(defaultRunnerId()), QStringLiteral("No runner for %1 GPUs can be installed on this PC yet, so XCL Nova runs games on %2.").arg(vendorName(gpuVendorId), gpu)};
     }
     if (gpuVendorId == 0)
-        return {QLatin1String(defaultRunnerId()), QStringLiteral("The GPU could not be identified, so Foxhound is the default.")};
-    return {QLatin1String(defaultRunnerId()), QStringLiteral("Foxhound is the default runner for %1.").arg(gpu)};
+        return {QLatin1String(defaultRunnerId()), QStringLiteral("The GPU could not be identified, so XCL Nova is the default.")};
+    return {QLatin1String(defaultRunnerId()), QStringLiteral("XCL Nova is the default runner for %1.").arg(gpu)};
 }
 
 }

@@ -501,9 +501,9 @@ void TestSettings::warmupClassification()
     QCOMPARE(r.done, 60);
     QCOMPARE(r.left, qint64(-1));
     QCOMPARE(r.message, QStringLiteral("the driver compile crashed"));
-    r = WarmupController::classify(3, false, std::nullopt, last, QStringLiteral("another XSEmu process is running"), false);
+    r = WarmupController::classify(3, false, std::nullopt, last, QStringLiteral("another NovaEmu process is running"), false);
     QCOMPARE(r.result, WarmupRun::Result::Failed);
-    QCOMPARE(r.message, QStringLiteral("another XSEmu process is running"));
+    QCOMPARE(r.message, QStringLiteral("another NovaEmu process is running"));
     QCOMPARE(WarmupController::classify(9, true, std::nullopt, last, {}, true).result, WarmupRun::Result::Cancelled);
     QCOMPARE(WarmupController::phaseIndex(QStringLiteral("compute_blobs")), 4);
 }

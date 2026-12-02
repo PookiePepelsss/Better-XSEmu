@@ -77,7 +77,7 @@ bool inFolder(const QString& path, const QString& folder)
 QWidget* SettingsSections::gameFolders(Services& s, std::function<void()> addFolder)
 {
     const SettingsKit::Section sec = SettingsKit::makeSection(
-        QStringLiteral("Game folders"), QStringLiteral("XSEmu Launcher scans these folders for extracted titles: one game per subfolder, each with a MicrosoftGame.config."));
+        QStringLiteral("Game folders"), QStringLiteral("NovaEmu scans these folders for extracted titles: one game per subfolder, each with a MicrosoftGame.config."));
     sec.caps(QStringLiteral("Folders"));
     auto* list = new FolderList;
     sec.add(list);
@@ -148,7 +148,7 @@ QWidget* SettingsSections::gameFolders(Services& s, std::function<void()> addFol
     sec.caps(QStringLiteral("Scanning"));
     auto* atStart = new Toggle;
     atStart->setChecked(true);
-    sec.row(QStringLiteral("Rescan when XSEmu Launcher starts"), QStringLiteral("Picks up games you copied in while it was closed."), atStart)
+    sec.row(QStringLiteral("Rescan when NovaEmu starts"), QStringLiteral("Picks up games you copied in while it was closed."), atStart)
         ->setUnavailable(QStringLiteral("Always on in this launcher."));
     auto* watch = new Toggle;
     watch->setChecked(true);
@@ -212,7 +212,7 @@ QWidget* SettingsSections::gameFolders(Services& s, std::function<void()> addFol
     lookups->setChecked(s.settings.artLookups());
     QObject::connect(lookups, &Toggle::toggled, &s.settings, &AppSettings::setArtLookups);
     sec.row(QStringLiteral("Download game art"),
-            QStringLiteral("On by default. XSEmu looks each game up on SteamGridDB by its name and downloads its cover, banner, logo and icon, "
+            QStringLiteral("On by default. NovaEmu looks each game up on SteamGridDB by its name and downloads its cover, banner, logo and icon, "
                            "then keeps them on this PC. No key needed. Off: nothing is downloaded and games show the No cover art tile."),
             lookups);
     auto* clearArt = new Button(QStringLiteral("Clear"), Button::Variant::Secondary, Button::Size::Small);
@@ -227,8 +227,8 @@ QWidget* SettingsSections::gameFolders(Services& s, std::function<void()> addFol
     auto* test = new Button(QStringLiteral("Test"), Button::Variant::Secondary, Button::Size::Small);
     auto* clearKey = new Button(QStringLiteral("Clear"), Button::Variant::Ghost, Button::Size::Small);
     SettingsKit::Row* keyRow = sec.row(QStringLiteral("Personal SteamGridDB key"),
-                                       QStringLiteral("Advanced. With a key of your own (steamgriddb.com, Preferences, API) XSEmu asks SteamGridDB directly "
-                                                      "instead of going through XSEmu's art service. Leave it empty to use the service."));
+                                       QStringLiteral("Advanced. With a key of your own (steamgriddb.com, Preferences, API) NovaEmu asks SteamGridDB directly "
+                                                      "instead of going through NovaEmu's art service. Leave it empty to use the service."));
     keyRow->addControl(key);
     keyRow->addControl(test);
     keyRow->addControl(clearKey);

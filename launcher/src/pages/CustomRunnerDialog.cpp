@@ -22,7 +22,7 @@ constexpr qsizetype kGithubResponseLimit = 2 * 1024 * 1024;
 class CustomRunnerDialog : public Dialog {
 public:
     CustomRunnerDialog(QWidget* window, Services& services)
-        : Dialog(window, 560)
+        : Dialog(window, 480)
         , m_services(services)
         , m_network(new QNetworkAccessManager(this))
         , m_url(new QLineEdit)
@@ -42,7 +42,8 @@ public:
         m_url->setProperty("framed", true);
         m_url->setMaxLength(220);
         body()->addWidget(m_url);
-        body()->addSpacing(12);
+        m_status->setContentsMargins(0, 12, 0, 0);
+        m_status->hide(); // shown with its first message: an empty line left the dialog tall and bare
         m_status->setObjectName(QStringLiteral("customRunnerStatus"));
         m_status->setTextFormat(Qt::PlainText);
         m_status->setTextInteractionFlags(Qt::TextSelectableByMouse);
@@ -58,7 +59,7 @@ public:
             m_source = {};
             m_action->setText(QStringLiteral("Check repository"));
             m_action->setEnabled(!m_url->text().trimmed().isEmpty());
-            m_status->clear();
+            setStatus({});
         });
         connect(m_url, &QLineEdit::returnPressed, this, [this] {
             if (!m_url->isReadOnly() && m_source.isEmpty())
@@ -73,7 +74,7 @@ public:
             if (m_services.runners.buildCustom(m_repo, m_source, &error))
                 dismiss();
             else
-                m_status->setText(error);
+                setStatus(error);
         });
     }
 
@@ -82,7 +83,7 @@ private:
     {
         m_url->setReadOnly(false);
         m_action->setEnabled(true);
-        m_status->setText(message);
+        setStatus(message);
     }
 
     // onError, when given, replaces the failure text; it gets the HTTP status (0 for a network error)
@@ -132,7 +133,7 @@ private:
         }
         m_url->setReadOnly(true);
         m_action->setEnabled(false);
-        m_status->setText(QStringLiteral("Checking the default branch on GitHub…"));
+        setStatus(QStringLiteral("Checking the default branch on GitHub…"));
         request(QStringLiteral("/commits/HEAD"), [this](const QJsonObject& value) {
             QJsonObject source{{QStringLiteral("commit"), value.value(QStringLiteral("sha"))},
                                {QStringLiteral("tree"), value.value(QStringLiteral("commit")).toObject().value(QStringLiteral("tree")).toObject().value(QStringLiteral("sha"))},
@@ -156,7 +157,7 @@ private:
                     m_url->setReadOnly(false);
                     m_action->setText(QStringLiteral("Build and install"));
                     m_action->setEnabled(pin.isPinned());
-                    m_status->setText(QStringLiteral("VIctory layout found at commit %1.\n\n%2").arg(
+                    setStatus(QStringLiteral("VIctory layout found at commit %1.\n\n%2").arg(
                         pin.commit, pin.isPinned()
                             ? QStringLiteral("Build and install compiles victory.exe on this PC. The project and its dependencies can run code during the build. Continue only if you trust this source. The executable won’t launch automatically.")
                             : QStringLiteral("Building this runner requires 64-bit Windows.")));
@@ -187,6 +188,11 @@ private:
     QNetworkAccessManager* m_network;
     QLineEdit* m_url;
     Label* m_status;
+    void setStatus(const QString& text)
+    {
+        m_status->setText(text);
+        m_status->setVisible(!text.isEmpty());
+    }
     Button* m_action;
     QString m_repo;
     QJsonObject m_source;

@@ -21,7 +21,7 @@ QWidget* SettingsSections::updates(Services& s)
         QStringLiteral("Updates"),
         QStringLiteral("The launcher and the emulator update separately, from this project's GitHub releases."));
 
-    sec.caps(QStringLiteral("XSEmu Launcher"));
+    sec.caps(QStringLiteral("NovaEmu"));
     auto* launcher = SettingsKit::status({});
     auto* check = new Button(QStringLiteral("Check now"), Button::Variant::Secondary, Button::Size::Small, QStringLiteral("refresh"));
     check->setObjectName(QStringLiteral("checkForUpdates"));

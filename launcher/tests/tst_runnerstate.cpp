@@ -141,7 +141,7 @@ void TestRunnerState::initTestCase()
                                  QStringLiteral("--features"), QStringLiteral("diagnostics"), QStringLiteral("--bins"), QStringLiteral("--target"),
                                  QStringLiteral("x86_64-pc-windows-msvc")});
     QJsonObject feed;
-    feed.insert(QStringLiteral("xsemu"), QJsonObject{{QStringLiteral("protocol"), true}, {QStringLiteral("default"), true}, {QStringLiteral("name"), QStringLiteral("XSEmu Core (legacy)")}});
+    feed.insert(QStringLiteral("xsemu"), QJsonObject{{QStringLiteral("protocol"), true}, {QStringLiteral("default"), true}, {QStringLiteral("name"), QStringLiteral("NovaEmu Core (legacy)")}});
     feed.insert(kId, QJsonObject{{QStringLiteral("commit"), m_commit},
                                  {QStringLiteral("repo"), QUrl::fromLocalFile(repo).toString()},
                                  {QStringLiteral("buildSteps"), buildSteps},

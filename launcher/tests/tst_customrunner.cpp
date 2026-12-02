@@ -722,11 +722,8 @@ void TestCustomRunner::removingRepairsTheDefaultAndGameChoices()
         QTRY_VERIFY_WITH_TIMEOUT(s.hardware.ready(), 10000);
         recommended = RunnerUi::recommendation(s).runnerId;
         QVERIFY(recommended != spec->id);
-#ifdef Q_OS_WIN
-        // a custom runner is Windows-only, so on this PC the recommendation is a curated one; on Linux
-        // every curated third-party runner is unpinned, and XSEmu Core is the recommendation
-        QVERIFY2(recommended != QLatin1String("xsemu"), "the fixture PC is NVIDIA, so a curated runner is recommended");
-#endif
+        // no runner is tied to a GPU vendor any more: the recommendation is the default runner
+        QCOMPARE(recommended, QString::fromLatin1(Runners::defaultRunnerId()));
         s.settings.setDefaultRunner(spec->id);
         s.settings.setGameOverride(QStringLiteral("title-a"), QStringLiteral("runner"), spec->id);
         s.settings.setGameOverride(QStringLiteral("title-b"), QStringLiteral("runner"), QStringLiteral("xsemu"));

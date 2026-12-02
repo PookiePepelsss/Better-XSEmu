@@ -142,7 +142,7 @@ std::optional<QList<Saves::Snapshot>> readFolder(const QString& root, QString* e
         }
     }
     if (snapshots.isEmpty())
-        return reject(error, u"No supported save structure was found. Choose an XSEmu share ZIP, a native runner save, or a supported connected-storage export."_s);
+        return reject(error, u"No supported save structure was found. Choose a NovaEmu share ZIP, a native runner save, or a supported connected-storage export."_s);
     return snapshots;
 }
 

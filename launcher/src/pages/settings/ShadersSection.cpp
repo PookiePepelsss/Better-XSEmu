@@ -181,7 +181,7 @@ QWidget* SettingsSections::shaders(Services& s)
                         return;
                     }
                     if (!cleared.kept.isEmpty()) {
-                        driver->setText(QStringLiteral("Cleared. These aren't XSEmu the emulator's, so they were kept: %1.").arg(cleared.kept.join(QStringLiteral(", "))));
+                        driver->setText(QStringLiteral("Cleared. These aren't NovaEmu the emulator's, so they were kept: %1.").arg(cleared.kept.join(QStringLiteral(", "))));
                         driver->setRole(Theme::Role::Text2);
                         confirm->hide();
                         cancel->setText(QStringLiteral("Close"));

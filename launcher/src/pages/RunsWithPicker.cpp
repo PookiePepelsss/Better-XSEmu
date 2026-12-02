@@ -307,7 +307,7 @@ void RunsWithSelector::paintEvent(QPaintEvent*)
     if (!isEnabled())
         p.setOpacity(Metrics::DisabledOpacity);
     p.setFont(Theme::font(13));
-    p.setPen(c.text3);
+    p.setPen(c.text); // it can sit over the game's art: the faint text role washed out there
     const int label = p.fontMetrics().horizontalAdvance(QStringLiteral("Runs with"));
     p.drawText(QRect(0, 0, label, height()), Qt::AlignVCenter | Qt::AlignLeft, QStringLiteral("Runs with"));
 
@@ -339,7 +339,7 @@ void RunsWithSelector::paintEvent(QPaintEvent*)
         if (!tail.isEmpty()) {
             x += name + 6;
             p.setFont(Theme::font(12));
-            p.setPen(c.text3);
+            p.setPen(c.text2);
             const int w = p.fontMetrics().horizontalAdvance(tail);
             p.drawText(QRect(x, 0, w + 1, height()), Qt::AlignVCenter | Qt::AlignLeft, tail);
         }

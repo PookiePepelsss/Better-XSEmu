@@ -278,18 +278,18 @@ void showFilesMissing(QWidget* window, Services& s, const Game& game, std::funct
     begin(d, QStringLiteral("folder"), Theme::Tone::Danger, QStringLiteral("%1 can't start").arg(game.title()));
     const bool folderGone = !QFileInfo(game.folder).isDir() || !QFileInfo::exists(game.configPath);
     if (folderGone) {
-        d->body()->addWidget(paragraph(QStringLiteral("Its folder is gone or a drive is disconnected. XSEmu Launcher looked for MicrosoftGame.config here:")));
+        d->body()->addWidget(paragraph(QStringLiteral("Its folder is gone or a drive is disconnected. NovaEmu looked for MicrosoftGame.config here:")));
         d->body()->addSpacing(12);
         d->body()->addWidget(pathBox(game.folder));
     } else {
         const QString exe = game.exe.isEmpty() ? game.executables.value(0) : game.exe;
-        d->body()->addWidget(paragraph(exe.isEmpty() ? QStringLiteral("Its MicrosoftGame.config names no executable, so XSEmu Launcher has nothing to start in:")
-                                                     : QStringLiteral("Its MicrosoftGame.config names %1, but that file isn't in the game folder. XSEmu Launcher looked here:").arg(QDir::toNativeSeparators(exe))));
+        d->body()->addWidget(paragraph(exe.isEmpty() ? QStringLiteral("Its MicrosoftGame.config names no executable, so NovaEmu has nothing to start in:")
+                                                     : QStringLiteral("Its MicrosoftGame.config names %1, but that file isn't in the game folder. NovaEmu looked here:").arg(QDir::toNativeSeparators(exe))));
         d->body()->addSpacing(12);
         d->body()->addWidget(pathBox(exe.isEmpty() ? game.folder : QDir(game.folder).filePath(exe)));
     }
     d->body()->addSpacing(12);
-    d->body()->addWidget(paragraph(QStringLiteral("Reconnect the drive and try again, or point XSEmu Launcher at the new folder. The shader cache stays either way."),
+    d->body()->addWidget(paragraph(QStringLiteral("Reconnect the drive and try again, or point NovaEmu at the new folder. The shader cache stays either way."),
                                    Theme::Role::Text3, Label::Style::Small));
 
     const QStringList roots = s.settings.gameFolders();
@@ -349,7 +349,7 @@ void showNotEnoughRam(QWidget* window, const Game& game, const EmulatorControlle
         facts.add(QStringLiteral("Biggest other app"), QStringLiteral("%1 \u00B7 %2").arg(big.name, Format::gigabytes(big.bytes)));
     d->body()->addWidget(facts.card);
     d->body()->addSpacing(12);
-    auto* note = paragraph(QStringLiteral("Close other apps and XSEmu Launcher starts the game as soon as enough memory is free."), Theme::Role::Text3, Label::Style::Small);
+    auto* note = paragraph(QStringLiteral("Close other apps and NovaEmu starts the game as soon as enough memory is free."), Theme::Role::Text3, Label::Style::Small);
     d->body()->addWidget(note);
 
     auto* timer = new QTimer(d);

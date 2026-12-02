@@ -864,7 +864,7 @@ bool RunnerManager::removeCustomRunner(QString id, const QString& fallbackRunner
     if (!spec)
         return refuse(QStringLiteral("That runner is not in the list any more."));
     if (!spec->custom)
-        return refuse(QStringLiteral("%1 comes with XSEmu Launcher's list; only a runner you added yourself can be removed.").arg(spec->name));
+        return refuse(QStringLiteral("%1 comes with NovaEmu's list; only a runner you added yourself can be removed.").arg(spec->name));
     if (!m_settings)
         return refuse(QStringLiteral("Removing a runner needs the launcher settings."));
     if (const QString busy = busyReason(id); !busy.isEmpty())

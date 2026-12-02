@@ -245,7 +245,7 @@ Sidebar::Sidebar(Services& services, QWidget* parent)
     brand->setContentsMargins(8, 0, 2, 0);
     brand->setSpacing(12);
     brand->addWidget(new BrandMark(20));
-    auto* name = new Label(QStringLiteral("XSEmu"), Label::Style::Title);
+    auto* name = new Label(QStringLiteral("NovaEmu"), Label::Style::Title);
     const auto nameFont = [name] { name->setFont(Theme::font(15, 500)); };
     nameFont();
     connect(&Theme::instance(), &Theme::changed, name, nameFont);

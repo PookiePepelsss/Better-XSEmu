@@ -294,7 +294,7 @@ void TestRunnerUpdate::initTestCase()
 
     // re-pin the runners these tests install before the curated list is first read
     QJsonObject feed;
-    feed.insert(QStringLiteral("xsemu"), QJsonObject{{QStringLiteral("protocol"), true}, {QStringLiteral("default"), true}, {QStringLiteral("name"), QStringLiteral("XSEmu Core (legacy)")}});
+    feed.insert(QStringLiteral("xsemu"), QJsonObject{{QStringLiteral("protocol"), true}, {QStringLiteral("default"), true}, {QStringLiteral("name"), QStringLiteral("NovaEmu Core (legacy)")}});
     for (const auto& [id, tag, asset, engine] : {std::tuple{QStringLiteral("fake-release"), QStringLiteral("v0.2.0"), QStringLiteral("fake-release-engine.exe"), m_enginePin},
                                                 std::tuple{QStringLiteral("fake-no-precache"), QStringLiteral("v1.0.0"), QStringLiteral("fake-no-precache-engine.exe"), m_enginePin}}) {
         feed.insert(id, QJsonObject{{QStringLiteral("tag"), tag},

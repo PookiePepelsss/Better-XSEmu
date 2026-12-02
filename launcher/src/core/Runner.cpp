@@ -218,21 +218,21 @@ QString RunnerSpec::writeConfig(const QList<QPair<QString, QString>>& values) co
         s.replace(QLatin1Char('\\'), QLatin1String("\\\\")).replace(QLatin1Char('"'), QLatin1String("\\\""));
         return QLatin1Char('"') + s + QLatin1Char('"');
     };
-    QString text = QStringLiteral("# Written by XSEmu Launcher before every run and pre-cache of %1; changes here are replaced.\n[paths]\n").arg(name);
+    QString text = QStringLiteral("# Written by NovaEmu before every run and pre-cache of %1; changes here are replaced.\n[paths]\n").arg(name);
     for (const ConfigPath& p : configPaths) {
         const QString value = expand(p.value, values);
         if (value.isEmpty())
             continue;
         const QString path = QDir::toNativeSeparators(QDir::cleanPath(value));
         if (p.create && !QDir().mkpath(path))
-            return QStringLiteral("XSEmu Launcher could not create %1.").arg(path);
+            return QStringLiteral("NovaEmu could not create %1.").arg(path);
         text += p.key + QStringLiteral(" = ") + quoted(path) + QLatin1Char('\n');
     }
     const QString file = QDir::cleanPath(expand(configFile, values));
     QDir().mkpath(QFileInfo(file).absolutePath());
     QSaveFile f(file);
     if (!f.open(QIODevice::WriteOnly) || f.write(text.toUtf8()) < 0 || !f.commit())
-        return QStringLiteral("XSEmu Launcher could not write %1: %2").arg(QDir::toNativeSeparators(file), f.errorString());
+        return QStringLiteral("NovaEmu could not write %1: %2").arg(QDir::toNativeSeparators(file), f.errorString());
     return {};
 }
 
@@ -274,6 +274,26 @@ QList<RunnerSpec> build()
     QList<RunnerSpec> list;
 
 
+    // XCL Nova, the default for Xbox games: our build of XCL (nova/, upstream XCL with this
+    // project's fixes), a general compatibility layer for the Series GDK catalogue rather than one
+    // title's. It ships beside the launcher as core\XCLNova.exe; `run <folder>` in its own window.
+    // Its shader pre-cache needs each title's pack, so it declares none.
+    RunnerSpec xcl;
+    xcl.id = QLatin1String(DefaultRunner);
+    xcl.name = QStringLiteral("XCL Nova");
+    xcl.repo = QStringLiteral("xcl-dev/xcl");
+    xcl.badge = QStringLiteral("Any GPU");
+    xcl.summary = QStringLiteral("Built in. Our improved XCL: a compatibility layer for the wider GDK catalogue, not one title. The default.");
+    xcl.licence = QStringLiteral("GPL-3.0");
+    xcl.note = QStringLiteral("It needs DXC from the Windows SDK and, on Windows 10, the D3D12 Agility SDK beside XCLNova.exe.");
+    xcl.windowsOnly = true;
+    xcl.install = RunnerSpec::Install::Bundled;
+    xcl.executable = QStringLiteral("XCLNova.exe");
+    xcl.launchArgs = {QStringLiteral("run"), QStringLiteral("{gameDir}")};
+    xcl.stop = RunnerSpec::Stop::CloseWindow;
+    xcl.stopGraceMs = 10000;
+    xcl.embed = RunnerSpec::Embed::Docked;
+
     // The Xbox runners: VIctory forks for any Xbox title. They share VIctory's `run <exe> --console`,
     // its VICTORY_* paths (jaxe takes the old names too) and its `warm`, so they are made the way a
     // user-added fork is (CustomRunner::victory), with `warm` as the warm-up step.
@@ -314,28 +334,22 @@ QList<RunnerSpec> build()
     release(fh, QStringLiteral("v0.8.2"), QStringLiteral("foxhound-windows-x64.zip"),
             QStringLiteral("cef02b7ced6347a59dde0e3088c14bb6e6255034d0451a3121804261908b72ee"), QStringLiteral("victory.exe"));
     fh.badge = QStringLiteral("NVIDIA · AMD");
-    fh.recommendFor = RunnerSpec::Vendor::Nvidia;
-    fh.recommendWhy = QStringLiteral("Foxhound is developed on NVIDIA RTX");
-    fh.summary = QStringLiteral("Xbox Series compatibility layer for NVIDIA RTX and AMD Radeon, with DLSS or FSR. The default.");
+    fh.summary = QStringLiteral("Xbox Series compatibility layer for NVIDIA RTX and AMD Radeon, with DLSS or FSR.");
     fh.note = QStringLiteral("Developed on NVIDIA RTX; AMD cards run with FSR in DLSS's place. DLSS needs NVIDIA's Streamline SDK, FSR AMD's FidelityFX SDK.");
 
     RunnerSpec jx = fork(QStringLiteral("jaxe"), QStringLiteral("jaxe"), QStringLiteral("eikkapine/jaxe"), QString(40, QLatin1Char('0')), QString(40, QLatin1Char('0'))); // a release: no commit
     release(jx, QStringLiteral("v2026.12.01.1"), QStringLiteral("jaxe-v2026.12.01.1.zip"),
             QStringLiteral("eae7678a603ad36b41bdda79e500d373201192ffeb81bfa4457d5d7824273920"), QStringLiteral("jaxe.exe"));
     jx.badge = QStringLiteral("AMD");
-    jx.recommendFor = RunnerSpec::Vendor::Amd;
-    jx.recommendWhy = QStringLiteral("jaxe is tuned for AMD Radeon");
     jx.summary = QStringLiteral("VIctory fork tuned for steady frame pacing on AMD Radeon.");
     jx.note = QStringLiteral("Started here directly, so its own launcher's per-PC tuning (jaxe.ini) is not applied.");
 
     RunnerSpec rv = fork(QStringLiteral("revictory"), QStringLiteral("ReVIctory"), QStringLiteral("ReTerryDavis/ReVIctory"),
                          QStringLiteral("925ac0a32f6a05c31373a2843bc555f57afba4f7"), QStringLiteral("0b623e01353da200ac318d2001c59a02a404d908"));
     rv.badge = QStringLiteral("AMD");
-    rv.recommendFor = RunnerSpec::Vendor::Amd;
-    rv.recommendWhy = QStringLiteral("ReVIctory targets AMD RDNA 4");
     rv.summary = QStringLiteral("VIctory fork for AMD RDNA 4 (Radeon RX 9070 XT), aiming for a steady 30 fps, with FSR.");
     rv.note = QStringLiteral("It publishes no releases, so it is built on this PC from the pinned commit (Rust and the Visual Studio C++ tools).");
-    list << fh << jx << rv; // the default first
+    list << xcl << fh << jx << rv; // the default first
 
     // KytyPS5: a PlayStation 5 translation layer, so the only runner here for PS5 games (and only for
     // them). `kyty_emulator --game <dir>`; its own window, closed to stop. Newer releases are in the

@@ -86,7 +86,7 @@ void TestQuickStart::initTestCase()
     QFile feed(m_dir.filePath(QStringLiteral("feed.json")));
     QVERIFY(feed.open(QIODevice::WriteOnly));
     feed.write(QJsonDocument(QJsonObject{
-        {QStringLiteral("xsemu"), QJsonObject{{QStringLiteral("protocol"), true}, {QStringLiteral("default"), true}, {QStringLiteral("name"), QStringLiteral("XSEmu Core (legacy)")}}},
+        {QStringLiteral("xsemu"), QJsonObject{{QStringLiteral("protocol"), true}, {QStringLiteral("default"), true}, {QStringLiteral("name"), QStringLiteral("NovaEmu Core (legacy)")}}},
         {QStringLiteral("foxhound"), pin(QString::fromLatin1(QCryptographicHash::hash(payload, QCryptographicHash::Sha256).toHex()))},
         {QStringLiteral("fake-no-precache"), pin(QString(64, QLatin1Char('0')))},
         {QStringLiteral("fake-port"), pin({})},
@@ -121,9 +121,10 @@ void TestQuickStart::installOnlyAfterConfirmationAndSaveOnlyToChosenGame()
     page.show();
     QSignalSpy launches(&s.emulator, &EmulatorController::stateChanged);
     QVERIFY(runner(page, QStringLiteral("xsemu"))->isChecked());
-    QTRY_VERIFY(runner(page, nvidia)->isChecked());
+    runner(page, nvidia)->click(); // no runner is recommended over the default for a GPU vendor now
+    QVERIFY(runner(page, nvidia)->isChecked());
     const auto badges = runner(page, nvidia)->parentWidget()->findChildren<Badge*>();
-    for (const QString& text : {QStringLiteral("Recommended for your GPU"), QStringLiteral("NVIDIA · AMD"),
+    for (const QString& text : {QStringLiteral("NVIDIA · AMD"),
                                QStringLiteral("Precaching supported · victory.exe warm"), QStringLiteral("Not installed")}) {
         QVERIFY2(std::any_of(badges.begin(), badges.end(), [&](Badge* badge) { return badge->isVisible() && badge->text() == text; }),
                  qPrintable(text));

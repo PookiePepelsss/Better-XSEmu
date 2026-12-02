@@ -38,7 +38,7 @@ QWidget* SettingsSections::about(Services& s)
     auto* names = new QVBoxLayout;
     names->setSpacing(2);
     names->addStretch(1);
-    names->addWidget(new Label(QStringLiteral("XSEmu Launcher"), Label::Style::SectionTitle));
+    names->addWidget(new Label(QStringLiteral("NovaEmu"), Label::Style::SectionTitle));
     auto* build = new Label(QStringLiteral("launcher %1 · Qt %2").arg(QStringLiteral(XSEMU_VERSION), QString::fromLatin1(qVersion())), Label::Style::Mono, Theme::Role::Text2);
     build->setFont(Theme::mono(12));
     names->addWidget(build);
@@ -130,21 +130,21 @@ QWidget* SettingsSections::about(Services& s)
     SettingsShare::addSettingsRows(sec, s);
 
     sec.caps(QStringLiteral("Credits"));
-    auto* credits = new Label(QStringLiteral("Xbox games run with <b>VIctory-NVIDIA</b> and the VIctory projects it comes from. XSEmu started from <b>XCL</b>, "
+    auto* credits = new Label(QStringLiteral("Xbox games run with <b>VIctory-NVIDIA</b> and the VIctory projects it comes from. NovaEmu started from <b>XCL</b>, "
                                              "the Xbox Series compatibility layer by the xcl-dev contributors (GPL-3.0-or-later). PS5 games run with "
                                              "<b>KytyPS5</b> (GPL-2.0), downloaded from its own releases."),
                               Label::Style::Body);
     credits->setTextFormat(Qt::RichText);
     credits->setWordWrap(true);
     sec.add(credits, 8);
-    auto* licences = new Label(QStringLiteral("Like XCL, XSEmu and this launcher are licensed under the GNU General Public License v3 or later. The launcher uses Qt under the "
+    auto* licences = new Label(QStringLiteral("Like XCL, NovaEmu and this launcher are licensed under the GNU General Public License v3 or later. The launcher uses Qt under the "
                                               "GNU Lesser General Public License v3, linked dynamically."),
                                Label::Style::Small, Theme::Role::Text2);
     licences->setWordWrap(true);
     sec.add(licences, 8);
     auto* art = new Label(QStringLiteral("Game art (covers, banners, logos and icons) comes from <b>SteamGridDB</b> and is made by its community; "
-                                         "each image's artist is named on the game's details page. XSEmu ships no game art and is not affiliated with "
-                                         "SteamGridDB. Art is fetched through XSEmu's art service, or with your own SteamGridDB key when you set one, and "
+                                         "each image's artist is named on the game's details page. NovaEmu ships no game art and is not affiliated with "
+                                         "SteamGridDB. Art is fetched through NovaEmu's art service, or with your own SteamGridDB key when you set one, and "
                                          "cached on this PC."),
                           Label::Style::Small, Theme::Role::Text2);
     art->setTextFormat(Qt::RichText);

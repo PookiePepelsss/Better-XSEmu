@@ -1,23 +1,23 @@
-# XSEmu Launcher
+# NovaEmu
 
-`XSEmuLauncher` is the desktop front end for **XSEmu Core**, the emulator bundled next to it: a game
+`XSEmuLauncher` is the desktop front end for **NovaEmu Core**, the emulator bundled next to it: a game
 library, the shader warm-up, settings, and the in-game window. It is a Qt 6 Widgets app in C++17.
 
 Two Cores ship beside it, and a game runs with one of them (its own choice, else the Core the bundle
 carries):
 
-- **XSEmu Core** — `core\XSEmuCore.exe`, built from [`core/`](../UPSTREAM.md#the-xsemu-core) (the
+- **NovaEmu Core** — `core\XSEmuCore.exe`, built from [`core/`](../UPSTREAM.md#the-xsemu-core) (the
   VIctory-NVIDIA tree at its pinned tag). It runs as a program of its own: the launcher starts it with
   its own command line (`play <game> --series-s`, the paths in `VICTORY_*`), and docks its bar beside
   its window. The game's window and its input belong to that program.
-- **XSEmu Core (legacy)** — `core\XSEmu.exe`, the XCL-based emulator in [`crates/xcl`](../crates/).
+- **NovaEmu Core (legacy)** — `core\XSEmu.exe`, the XCL-based emulator in [`crates/xcl`](../crates/).
   It is the Core the launcher has always run: it speaks the pipe and the protocol in
   [docs/launcher-protocol.md](../docs/launcher-protocol.md), and the game runs in the launcher's own
   view.
 
 Only one emulator process tree runs at a time: one game or one warm-up.
 
-The design is the Paper file "XSEmu Launcher · Direction C, Cover grid". Its tokens (colours, type
+The design is the Paper file "NovaEmu · Direction C, Cover grid". Its tokens (colours, type
 scale, radii, spacing, control heights) are in `src/theme/Theme.h` and `Theme.cpp`.
 
 ## Build
@@ -34,15 +34,15 @@ cmake --install build --prefix dist   # runs windeployqt into dist/bin
 ```
 
 A release puts both Cores in the launcher's own folder: `<launcher dir>\core\XSEmuCore.exe` (the
-XSEmu Core built from `core/`) and `<launcher dir>\core\XSEmu.exe` (the legacy Core), with the shader
+NovaEmu Core built from `core/`) and `<launcher dir>\core\XSEmu.exe` (the legacy Core), with the shader
 compiler the legacy one loads (`dxcompiler.dll`, `dxil.dll`) beside them, and the launcher finds them
 there.
 The legacy Core is found where it always was. For a build from source, put `XSEmu.exe` in `core\`
 next to `XSEmuLauncher.exe`, or leave it beside the launcher, or set its path in Settings: the
 launcher looks for `core\XSEmu.exe` first, then `XSEmu.exe` next to itself, and a path chosen in
-Settings or `XSEMU_EMULATOR` wins over both. The XSEmu Core is always `core\XSEmuCore.exe` beside
+Settings or `XSEMU_EMULATOR` wins over both. The NovaEmu Core is always `core\XSEmuCore.exe` beside
 the launcher, and a bundle that has that file runs games with it unless a game picks the legacy Core
-(UPSTREAM.md, "The XSEmu Core").
+(UPSTREAM.md, "The NovaEmu Core").
 
 Linux (Ubuntu 24.04, development only):
 
@@ -75,7 +75,7 @@ overrides it) and the shader cache from `%LOCALAPPDATA%\xcl\dxil` (`XCL_DXIL_CAC
 
 The launcher needs no wrapper script: it finds the bundled Core in `core\`, or `XSEmu.exe` next to
 itself, or the one chosen in Settings, About (or from the missing-emulator dialog); `XSEMU_EMULATOR`
-still wins over all of them. The `XCL_*` switches XSEmu Core runs with are the run profile in Settings.
+still wins over all of them. The `XCL_*` switches NovaEmu Core runs with are the run profile in Settings.
 
 On Linux the launcher looks for `core/fake-xsemu`, else `fake-xsemu` next to itself, instead of
 `XSEmu.exe`. Choose its
@@ -100,7 +100,7 @@ build a newer commit; your runner does not track the branch automatically.
 
 ## Updates
 
-The launcher and XSEmu Core update separately from the releases of `zortos293/XSEmu`
+The launcher and NovaEmu Core update separately from the releases of `zortos293/XSEmu`
 (`src/core/UpdateService.cpp`). Settings → Updates shows both versions, checks on request, and turns
 the automatic check and pre-release versions on or off. The automatic check runs a few seconds after
 the launcher starts when it is on; a build that is itself a pre-release (`XSEMU_LAUNCHER_VERSION`
@@ -150,7 +150,7 @@ data root and the shader cache there. It reads and writes nothing else on the ma
 ## Settings
 
 Every control is backed by an `xcl.toml` key, an `XCL_*` variable or a launcher setting. Controls
-XSEmu Core can't honour yet are shown disabled with the reason. The `xcl.toml` keys are launcher defaults
+NovaEmu Core can't honour yet are shown disabled with the reason. The `xcl.toml` keys are launcher defaults
 (`AppSettings::xclDefault`, under `xcl/`): `LaunchConfig::prepareTitle` writes them into the title's
 `xcl.toml` at launch, and a game's own setting in Game details wins over the default. The `XCL_*`
 variables come from `LaunchConfig::runEnvironment`.
@@ -160,11 +160,11 @@ variables come from `LaunchConfig::runEnvironment`.
 | Console | Device type | `device_type` (`lockhart` or `anaconda`), from `defaultDeviceType` |
 | Network | Offline mode | `XCL_NETWORK=0` when on |
 | Network | Store behaviour | `XCL_STORE=offline-error` (Offline error), unset (Not available) |
-| Shaders | Warm up when the translator changes | Disabled: XSEmu Core doesn't report its translator version yet |
+| Shaders | Warm up when the translator changes | Disabled: NovaEmu Core doesn't report its translator version yet |
 | Shaders | RAM floor | Read only, 1 GB (`EmulatorController::kRamFloorMb`), with the admission rule |
 | Shaders | Cache folder | `XCL_DXIL_CACHE`; a value already in the environment wins |
-| Shaders | Clear cache | Deletes the cache folder's contents when it looks like an XSEmu Core cache; never the driver's cache |
-| Run profile | Variables, reset to defaults | `runProfile` (`KEY=VALUE` lines, `AppSettings::defaultRunProfile` until edited), in the environment of Play and of XSEmu Core's warm-up alike; `XCL_NETWORK`, `XCL_STORE`, `XCL_FULL_DUMP` and `XCL_DXIL_CACHE` lines are not used |
+| Shaders | Clear cache | Deletes the cache folder's contents when it looks like an NovaEmu Core cache; never the driver's cache |
+| Run profile | Variables, reset to defaults | `runProfile` (`KEY=VALUE` lines, `AppSettings::defaultRunProfile` until edited), in the environment of Play and of NovaEmu Core's warm-up alike; `XCL_NETWORK`, `XCL_STORE`, `XCL_FULL_DUMP` and `XCL_DXIL_CACHE` lines are not used |
 | Game details | Use a custom run profile for this game | The game's `runProfile` override, replacing the global profile for its Play and warm-up |
 | Overlay | Stall and performance overlay | `overlayDefault`, sent over the control pipe at launch |
 | Overlay | Position, size, metrics | Disabled: not in the protocol |
@@ -181,7 +181,7 @@ variables come from `LaunchConfig::runEnvironment`.
 | Graphics | Display mode, D3D12 adapter, raytracing | `display_mode`, `d3d12_adapter`, `raytracing`; each is disabled while the run profile or the launcher's environment sets `XCL_DISPLAY_MODE`, `XCL_ADAPTER` or `XCL_RAYTRACING` |
 | Graphics | Start games in, scaling, low-latency present | Disabled: not in this build |
 | Logs | Log detail | `log_level` (`info` or `debug`) |
-| Logs | Keep logs for | Disabled: XSEmu Core keeps `xcl.log` and `xcl.prev.log` |
+| Logs | Keep logs for | Disabled: NovaEmu Core keeps `xcl.log` and `xcl.prev.log` |
 | Logs | Crash reports | `XCL_FULL_DUMP=<data root>/<title>/logs/dumps` when on |
 | About | XSEmu.exe version | `XSEmu.exe --version` |
 | About | Emulator, Choose | `emulator/path`; `XSEMU_EMULATOR` wins |
@@ -207,11 +207,11 @@ with a `.fixture` suffix. `DevFixtures::materialize` copies them to their real n
 
 - Library scan and watch, cover tiles, locked tiles while a game or warm-up runs, search, the paused
   banner and NOW PLAYING.
-- Launch checks (emulator missing, game files missing, busy, another XSEmu Core process running, not enough RAM)
+- Launch checks (emulator missing, game files missing, busy, another NovaEmu Core process running, not enough RAM)
   with their dialogs, and the crash, GPU-removed and boot-error dialogs.
 - Warm-up start, cancel and per-phase progress from `--progress-json`, plus the recent runs.
 - Resumable pre-render: a warm-up that fails, is cancelled or stops at the RAM floor or its time
-  budget keeps every pipeline it built (XSEmu Core keeps the driver blobs on disk), and the Warm-up
+  budget keeps every pipeline it built (NovaEmu Core keeps the driver blobs on disk), and the Warm-up
   page shows how many are left and offers Continue, which runs the same pass again and builds only
   those. A launcher that closes or dies mid-pass leaves a checkpoint (`warmup/inFlight` in
   `settings.ini`), so Continue is offered after a restart too.
@@ -220,7 +220,7 @@ with a `.fixture` suffix. `DevFixtures::materialize` copies them to their real n
 - First launch guides you through console, network, game folders and runner choice. It recommends
   VIctory-NVIDIA on NVIDIA systems where it's available. You can choose another runner, install it
   with confirmation, or skip. The choice applies only to the selected game and doesn't start it.
-- Cover, banner, logo and icon art from SteamGridDB for every game, through XSEmu's proxy
+- Cover, banner, logo and icon art from SteamGridDB for every game, through NovaEmu's proxy
   (`tools/sgdb-proxy`, no key needed; hosted on Unkey Compute at
   `https://xsemu-sgdb-zortos.unkey.app`) or with a personal key; cached under
   `<launcher data>\covers`, with the SteamGridDB answers beside the images in `covers\api`, and
@@ -230,6 +230,6 @@ with a `.fixture` suffix. `DevFixtures::materialize` copies them to their real n
   reached (a connection error or a 5xx), the run falls back to the old Workers host
   (`xsemu-sgdb.zortosgames293.workers.dev`) for the rest of it.
 
-Not done yet: the game window is not docked into the in-game view (the launcher starts XSEmu
+Not done yet: the game window is not docked into the in-game view (the launcher starts NovaEmu
 without `--host-hwnd`, so the game opens its own window), and there is no in-game overlay control,
 key handling or fullscreen. Those come with the in-game view.

@@ -67,7 +67,7 @@ void open(QWidget* window, Services& s, SettingsProfile::Profile profile, const 
     d->setTitle(title);
     QVBoxLayout* b = d->body();
     b->setSpacing(0);
-    auto* lead = new Label(QStringLiteral("Anyone with XSEmu Launcher can paste the code or open the file. They see exactly what would change before anything is applied."),
+    auto* lead = new Label(QStringLiteral("Anyone with NovaEmu can paste the code or open the file. They see exactly what would change before anything is applied."),
                            Label::Style::Small, Theme::Role::Text2);
     lead->setWordWrap(true);
     b->addWidget(lead);
@@ -172,10 +172,10 @@ void open(QWidget* window, Services& s, SettingsProfile::Profile profile, const 
         QString base = current->name.trimmed();
         base.replace(QRegularExpression(QStringLiteral("[\\\\/:*?\"<>|]+")), QStringLiteral(" "));
         if (base.isEmpty())
-            base = QStringLiteral("XSEmu settings");
+            base = QStringLiteral("NovaEmu settings");
         const QString path = QFileDialog::getSaveFileName(d->window(), QStringLiteral("Save settings"),
                                                           QDir::home().filePath(base + QLatin1Char('.') + QLatin1String(SettingsProfile::kFileSuffix)),
-                                                          QStringLiteral("XSEmu settings (*.%1)").arg(QLatin1String(SettingsProfile::kFileSuffix)));
+                                                          QStringLiteral("NovaEmu settings (*.%1)").arg(QLatin1String(SettingsProfile::kFileSuffix)));
         if (path.isEmpty())
             return;
         QSaveFile f(path);
@@ -199,7 +199,7 @@ void SettingsShare::openForGame(QWidget* window, Services& s, const QString& tit
 
 void SettingsShare::openForDefaults(QWidget* window, Services& s)
 {
-    open(window, s, SettingsProfile::fromDefaults(s.settings), QStringLiteral("Share your XSEmu defaults"));
+    open(window, s, SettingsProfile::fromDefaults(s.settings), QStringLiteral("Share your NovaEmu defaults"));
 }
 
 void SettingsShare::addSettingsRows(const SettingsKit::Section& sec, Services& s)

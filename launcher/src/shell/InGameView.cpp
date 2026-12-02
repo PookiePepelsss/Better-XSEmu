@@ -430,7 +430,7 @@ public:
         case K::Error:
             m_title->setText(QStringLiteral("%1 couldn't start").arg(title));
             body = QStringLiteral("The emulator stopped before the game showed a frame (exit code %1). Nothing was changed, and the memory is free again.").arg(code);
-            caption = QStringLiteral("XSEmu the emulator's log for this game. Stays on this PC, nothing is uploaded.");
+            caption = QStringLiteral("NovaEmu the emulator's log for this game. Stays on this PC, nothing is uploaded.");
             relaunch->setText(QStringLiteral("Try again"));
             report->setText(QStringLiteral("Open log"));
             break;

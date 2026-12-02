@@ -181,7 +181,7 @@ void TestRunners::initTestCase()
     QJsonArray buildSteps;
     buildSteps.append(QJsonArray{QStringLiteral("git"), QStringLiteral("archive"), QStringLiteral("-o"), QStringLiteral("{targetDir}/runner.tar"), QStringLiteral("HEAD")});
     QJsonObject feed;
-    feed.insert(QStringLiteral("xsemu"), QJsonObject{{QStringLiteral("protocol"), true}, {QStringLiteral("default"), true}, {QStringLiteral("name"), QStringLiteral("XSEmu Core (legacy)")}});
+    feed.insert(QStringLiteral("xsemu"), QJsonObject{{QStringLiteral("protocol"), true}, {QStringLiteral("default"), true}, {QStringLiteral("name"), QStringLiteral("NovaEmu Core (legacy)")}});
     feed.insert(QStringLiteral("fake-release"), QJsonObject{{QStringLiteral("tag"), QStringLiteral("v1.0")},
                                                          {QStringLiteral("asset"), QStringLiteral("fake-1.0.zip")},
                                                          {QStringLiteral("sha256"), QFileInfo::exists(m_zip) ? sha256(m_zip) : QString(64, QLatin1Char('0'))},
@@ -219,10 +219,14 @@ void TestRunners::initTestCase()
 void TestRunners::curatedList()
 {
     const QList<RunnerSpec>& list = Runners::curated();
-    // Foxhound, then KytyPS5; the feed adds the tests' stand-ins after them
+    // XCL Nova, the three VIctory forks, then KytyPS5; the feed adds the tests' stand-ins after them
     QCOMPARE(list.first().id, QString::fromLatin1(Runners::DefaultRunner));
-    QCOMPARE(list.at(1).id, QStringLiteral("jaxe"));
-    QCOMPARE(list.at(3).id, QString::fromLatin1(Runners::KytyPS5));
+    QCOMPARE(list.first().name, QStringLiteral("XCL Nova"));
+    QVERIFY(list.first().isBundled()); // core\XCLNova.exe, shipped beside the launcher
+    QCOMPARE(list.first().executable, QStringLiteral("XCLNova.exe"));
+    QCOMPARE(list.first().launchArgs, (QStringList{QStringLiteral("run"), QStringLiteral("{gameDir}")}));
+    QCOMPARE(list.at(1).id, QStringLiteral("foxhound"));
+    QCOMPARE(list.at(4).id, QString::fromLatin1(Runners::KytyPS5));
     // the three VIctory forks: Foxhound and jaxe from their releases, ReVIctory from source; the AMD ones
     // are what an AMD card is recommended
     for (const char* id : {"foxhound", "jaxe", "revictory"}) {
@@ -234,14 +238,14 @@ void TestRunners::curatedList()
     QCOMPARE(Runners::find(QStringLiteral("jaxe"))->install, RunnerSpec::Install::ReleaseAsset);
     QCOMPARE(Runners::find(QStringLiteral("jaxe"))->executable, QStringLiteral("jaxe.exe"));
     QCOMPARE(Runners::find(QStringLiteral("revictory"))->install, RunnerSpec::Install::BuildFromSource);
-    QCOMPARE(Runners::find(QStringLiteral("revictory"))->recommendFor, RunnerSpec::Vendor::Amd);
+    QCOMPARE(Runners::find(QStringLiteral("revictory"))->recommendFor, RunnerSpec::Vendor::Any); // XCL is the pick on every GPU
     QVERIFY(!Runners::find(QStringLiteral("xsemu-core"))); // XSEmu Nova is gone
     for (const RunnerSpec& r : list) {
         QVERIFY2(Runners::find(r.id) == &r, qPrintable(r.id));
         QVERIFY2(r.isPinned() || r.shipsWithLauncher(), qPrintable(r.id));
     }
     // the warm-up's progress also comes from the file `warm` adds each made pipeline to
-    QCOMPARE(list.first().precache.first().progressFile, QStringLiteral("{cacheDir}/pipelines/warm-done.txt"));
+    QVERIFY(list.first().precache.isEmpty()); // XCL's pre-cache needs each title's shader pack, so it declares none
 
     // KytyPS5 runs PS5 games only, from its release zip, with `--game <folder>`
     const RunnerSpec* k = Runners::find(QString::fromLatin1(Runners::KytyPS5));

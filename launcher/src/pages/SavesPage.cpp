@@ -326,7 +326,7 @@ void SavesPage::render(const QList<Inventory>& inventory)
 void SavesPage::exportZip(const SaveTransfer::Target& source, const SaveStore::Entry& entry)
 {
     QString path = QFileDialog::getSaveFileName(window(), QStringLiteral("Share a save as ZIP"),
-                                                QDir::home().filePath(QStringLiteral("XSEmu-save.zip")), QStringLiteral("ZIP archives (*.zip)"));
+                                                QDir::home().filePath(QStringLiteral("NovaEmu-save.zip")), QStringLiteral("ZIP archives (*.zip)"));
     if (path.isEmpty())
         return;
     if (!path.endsWith(QLatin1String(".zip"), Qt::CaseInsensitive))
@@ -346,7 +346,7 @@ void SavesPage::chooseImportSource()
 {
     auto* dialog = new Dialog(window(), 480);
     dialog->setTitle(QStringLiteral("Import saves"));
-    dialog->body()->addWidget(wrapped(QStringLiteral("Choose a save ZIP or folder from XSEmu, a VIctory runner, or Xbox connected storage. The launcher detects the format and leaves the source untouched.")));
+    dialog->body()->addWidget(wrapped(QStringLiteral("Choose a save ZIP or folder from NovaEmu, a VIctory runner, or Xbox connected storage. The launcher detects the format and leaves the source untouched.")));
     auto* cancel = new Button(QStringLiteral("Cancel"), Button::Variant::Secondary);
     auto* folder = new Button(QStringLiteral("Choose folder…"), Button::Variant::Secondary);
     auto* zip = new Button(QStringLiteral("Choose ZIP…"), Button::Variant::Primary);

@@ -41,7 +41,7 @@ private slots:
             if (target.runner == QLatin1String("xsemu")) {
                 QCOMPARE(target.format, SaveStore::Format::Core);
                 QVERIFY(target.root.startsWith(temp.filePath(QStringLiteral("core/"))));
-            } else if (target.runner == QLatin1String("fake-release") || target.runner == QLatin1String(Runners::KytyPS5)) {
+            } else if (target.runner == QLatin1String("fake-release") || target.runner == QLatin1String(Runners::DefaultRunner)) {
                 QVERIFY(!target.format); // declares no VICTORY_DATA_DIR
             } else {
                 QCOMPARE(target.format, SaveStore::Format::Victory);
@@ -115,7 +115,7 @@ private slots:
         const auto targets = SaveTransfer::targets(settings, curated);
         qunsetenv("VICTORY_DATA_DIR");
         for (const auto& target : targets) {
-            if (target.runner == QLatin1String("fake-release") || target.runner == QLatin1String(Runners::KytyPS5)) {
+            if (target.runner == QLatin1String("fake-release") || target.runner == QLatin1String(Runners::DefaultRunner)) {
                 QVERIFY2(!target.format, qPrintable(target.runner));
                 QVERIFY2(target.root.isEmpty(), qPrintable(target.root));
             }

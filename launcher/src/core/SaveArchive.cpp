@@ -353,7 +353,7 @@ std::optional<Saves::Package> SaveArchive::read(const QString& zipPath, const Sa
         if (nameSize > 0 && kLocalSize + nameSize + extraSize <= total
             && (qFromLittleEndian<quint16>(first.constData() + 8) != 0
                 || nameSize != kManifestName.size() || first.sliced(kLocalSize) != kManifestName))
-            return reject(QStringLiteral("This ZIP is not in the XSEmu Share ZIP format. Import a ZIP made with Share ZIP, "
+            return reject(QStringLiteral("This ZIP is not in the NovaEmu Share ZIP format. Import a ZIP made with Share ZIP, "
                                          "or use Transfer to copy a save from a runner installed here."));
     }
 

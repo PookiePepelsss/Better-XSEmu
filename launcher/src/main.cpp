@@ -57,7 +57,7 @@ int main(int argc, char** argv)
     QApplication app(argc, argv);
     QApplication::setApplicationName(QStringLiteral("XSEmuLauncher"));
     QApplication::setOrganizationName(QStringLiteral("XSEmu"));
-    QApplication::setApplicationDisplayName(QStringLiteral("XSEmu Launcher"));
+    QApplication::setApplicationDisplayName(QStringLiteral("NovaEmu"));
     QApplication::setApplicationVersion(QStringLiteral(XSEMU_VERSION));
 
 #ifdef XSEMU_DEV_TOOLS

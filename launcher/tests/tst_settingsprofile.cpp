@@ -240,8 +240,8 @@ void TestSettingsProfile::malformedInput_data()
     QTest::addColumn<QString>("expect");
     const QByteArray good = profileJson({{QStringLiteral("overlay"), true}});
     const QString goodCode = code(good);
-    QTest::newRow("empty") << QByteArray() << QStringLiteral("isn't an XSEmu settings code");
-    QTest::newRow("random text") << QByteArray("hello there") << QStringLiteral("isn't an XSEmu settings code");
+    QTest::newRow("empty") << QByteArray() << QStringLiteral("isn't a NovaEmu settings code");
+    QTest::newRow("random text") << QByteArray("hello there") << QStringLiteral("isn't a NovaEmu settings code");
     QTest::newRow("bad base64 character") << (goodCode.left(20) + QStringLiteral("$%") + goodCode.mid(20)).toUtf8() << QStringLiteral("damaged");
     QString badLength = goodCode;
     while ((badLength.size() - 7) % 4 != 1)
@@ -258,11 +258,11 @@ void TestSettingsProfile::malformedInput_data()
     QTest::newRow("zlib bomb header") << (QByteArray(kCodePrefix) + huge.toBase64(QByteArray::Base64UrlEncoding)) << QStringLiteral("incomplete or damaged");
     QTest::newRow("code holding bad JSON") << code("{\"schema\": \"xsemu-settings\", ").toUtf8() << QStringLiteral("isn't readable");
     QTest::newRow("bad JSON file") << QByteArray("{\"schema\": \"xsemu-settings\", \"version\": 1,") << QStringLiteral("This file isn't readable");
-    QTest::newRow("JSON array") << QByteArray("[1, 2]") << QStringLiteral("isn't an XSEmu settings code");
-    QTest::newRow("wrong schema") << QByteArray(R"({"schema": "xcl-config", "version": 1, "settings": {}})") << QStringLiteral("isn't an XSEmu settings profile");
-    QTest::newRow("no schema") << QByteArray(R"({"version": 1, "settings": {}})") << QStringLiteral("isn't an XSEmu settings profile");
-    QTest::newRow("newer version") << QByteArray(R"({"schema": "xsemu-settings", "version": 2, "settings": {}})") << QStringLiteral("newer launcher. Update XSEmu");
-    QTest::newRow("newer code") << QByteArray("XSEMU2:abcdef") << QStringLiteral("newer launcher. Update XSEmu");
+    QTest::newRow("JSON array") << QByteArray("[1, 2]") << QStringLiteral("isn't a NovaEmu settings code");
+    QTest::newRow("wrong schema") << QByteArray(R"({"schema": "xcl-config", "version": 1, "settings": {}})") << QStringLiteral("isn't a NovaEmu settings profile");
+    QTest::newRow("no schema") << QByteArray(R"({"version": 1, "settings": {}})") << QStringLiteral("isn't a NovaEmu settings profile");
+    QTest::newRow("newer version") << QByteArray(R"({"schema": "xsemu-settings", "version": 2, "settings": {}})") << QStringLiteral("newer launcher. Update NovaEmu");
+    QTest::newRow("newer code") << QByteArray("XSEMU2:abcdef") << QStringLiteral("newer launcher. Update NovaEmu");
     QTest::newRow("newer version in a code") << code(R"({"schema": "xsemu-settings", "version": 7})").toUtf8() << QStringLiteral("newer launcher");
     QTest::newRow("version as text") << QByteArray(R"({"schema": "xsemu-settings", "version": "1", "settings": {}})") << QStringLiteral("\"version\" must be a whole number");
     QTest::newRow("fractional version") << QByteArray(R"({"schema": "xsemu-settings", "version": 1.5})") << QStringLiteral("\"version\" must be a whole number");
