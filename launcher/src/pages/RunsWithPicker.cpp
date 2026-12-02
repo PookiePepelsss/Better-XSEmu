@@ -261,8 +261,8 @@ void RunsWithSelector::setGame(const Game& game)
 
 QString RunsWithSelector::runnerId() const
 {
-    const QString id = m_s.settings.runnerFor(m_game.titleId());
-    return m_s.runners.spec(id) ? id : QString::fromLatin1(Runners::defaultRunnerId());
+    // what the game actually starts with: a saved choice for the other platform does not count
+    return Runners::forGame(m_s.runners.spec(m_s.settings.runnerFor(m_game.titleId())), m_game).id;
 }
 
 QString RunsWithSelector::trailing() const
@@ -401,7 +401,10 @@ void RunsWithSelector::openPicker()
     const QString def = m_s.settings.defaultRunner();
     const QString recommended = RunnerUi::recommendation(m_s).runnerId;
     const QString titleId = m_game.titleId();
+    const auto platform = m_game.ps5 ? RunnerSpec::Platform::Ps5 : RunnerSpec::Platform::Xbox;
     for (const RunnerSpec* runner : RunnerUi::displayOrder(m_s)) {
+        if (runner->platform != platform)
+            continue; // a PS5 game lists PS5 runners only, an Xbox game Xbox ones
         const RunnerSpec& spec = *runner;
         const QString id = spec.id;
         auto pick = [this, pop, id, titleId, def] {

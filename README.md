@@ -31,6 +31,7 @@ pick a runner's version, warms up shaders before you play, and keeps itself up t
 
 - [Get started](#get-started)
 - [Runners](#runners)
+- [PS5 games](#ps5-games)
 - [Status](#status)
 - [Requirements](#requirements)
 - [Build and test](#build-and-test)
@@ -67,12 +68,34 @@ Each downloaded runner is checked against its published SHA-256 before it is ins
 runner to a newer or older version, use the version picker on its card in **Runners**. The launcher keeps the copy you were
 using, so you can roll back with one click.
 
-These KytyPS5 settings can be set per game:
-- present mode (Mailbox, Fifo/vsync or Immediate)
-- window size (720p to 4K)
-- borderless fullscreen
-
 Anything you add as a **custom runner** (a GitHub fork) is built from source on your PC.
+
+## PS5 games
+
+PS5 support comes from [KytyPS5](https://github.com/KytyPS5/KytyPS5). The launcher installs and
+updates KytyPS5, finds your PS5 games and starts them.
+
+- **Adding games.** Put each game in its own folder, unpacked as dumped from your console, with
+  `eboot.bin` at the top and `sce_sys/param.json` beside it. Add the folder that holds them in
+  **Settings**, just like Xbox games. Each game's name, title ID (for example `PPSA01234`) and version are
+  read from `param.json`.
+- **Runner.** A PS5 game always runs with KytyPS5. On a PS5 game's page, the **Runs with** list shows
+  only PS5 runners. An Xbox game's list shows only Xbox runners, so you can't pick the wrong one by
+  accident.
+- **Per-game settings.** On the game's page, under KytyPS5:
+
+  | Setting | Choices | KytyPS5 option |
+  |---|---|---|
+  | Present mode | Mailbox (default), Fifo (vsync), Immediate | `--present-mode` |
+  | Window size | 720p (default), 1080p, 1440p, 4K | `--screen-width` / `--screen-height` |
+  | Fullscreen | Off, On (borderless) | `--fullscreen` |
+
+- **Versions.** KytyPS5 publishes builds often. Pick any release with the version picker on its card
+  in **Runners**. The copy you replaced is kept so you can roll back.
+- **Not available for PS5 games yet:**
+  - shader warm-up and pre-cache (KytyPS5 has no pre-cache command)
+  - the Xbox console, display mode and raytracing choices (they apply to Xbox games only)
+  - save transfer between runners
 
 ## Status
 

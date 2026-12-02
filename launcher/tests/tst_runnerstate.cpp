@@ -229,8 +229,9 @@ void TestRunnerState::precacheCapabilitiesMatchInCardsAndWarmupPicker()
     selector->openPicker();
     auto* popup = w.findChild<QWidget*>(QStringLiteral("runsWithPicker"));
     QVERIFY(popup && popup->isVisible());
-    for (const auto& [id, method] : {std::pair{"xsemu", "Built-in warm-up"}, std::pair{"victory-nvidia", "victory.exe warm"},
-                                    std::pair{"kytyps5", ""}}) {
+    // a PS5 runner is never a row for an Xbox game's warm-up
+    QVERIFY(!popup->findChild<QWidget*>(QStringLiteral("runsWith-kytyps5")));
+    for (const auto& [id, method] : {std::pair{"xsemu", "Built-in warm-up"}, std::pair{"victory-nvidia", "victory.exe warm"}}) {
         const auto runnerId = QString::fromLatin1(id);
         auto* card = w.findChild<QWidget*>(QStringLiteral("runner-") + runnerId);
         auto* row = popup->findChild<QWidget*>(QStringLiteral("runsWith-") + runnerId);
