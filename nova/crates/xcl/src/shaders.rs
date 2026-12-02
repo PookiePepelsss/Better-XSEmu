@@ -3469,8 +3469,8 @@ impl ComputeCoverage<'_> {
 }
 
 /// `XCL_PREPARE_WORKERS`: the processes that build a pack's compute pipelines before a title
-/// starts (1: in this process, as before). Unset: the logical processors less four, and no
-/// more than 3 GB of the commit the system has left for each.
+/// starts (1: in this process, as before). Unset: half the logical processors (at most 16), and
+/// 4 GB each of the commit the system has left past 8 GB, so the PC stays usable while they run.
 fn prepare_workers() -> usize {
     if let Some(n) = std::env::var("XCL_PREPARE_WORKERS").ok().and_then(|v| v.parse::<usize>().ok()) {
         return n.clamp(1, 32);
@@ -3488,7 +3488,7 @@ fn workers_for_commit(cores: usize, used: u64, limit: u64) -> usize {
 
 /// The workers for `cores` logical processors (threads, not cores) and `free_mb` of commit left.
 fn workers_for(cores: usize, free_mb: u64) -> usize {
-    cores.saturating_sub(4).min(32).min((free_mb / 3072) as usize).max(1)
+    (cores / 2).min(16).min((free_mb.saturating_sub(8192) / 4096) as usize).max(1)
 }
 
 /// The record count of a builder's progress line (`  400/26503 (12 s)`).
@@ -3541,12 +3541,13 @@ fn pipeline_worker_command(me: &Path, pack: &Path, windows: u32, used_only: bool
 fn worker_command(me: &Path) -> std::process::Command {
     use std::os::windows::process::CommandExt;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+    const BELOW_NORMAL_PRIORITY_CLASS: u32 = 0x0000_4000; // the desktop and the title come first
     let mut c = std::process::Command::new(me);
     for gone in ["XCL_HOST", "XCL_PREPARATION_PARENT", "XCL_PREPARATION_MENU", "XCL_RUN_SECONDS", COVERAGE_MAP, COVERAGE_DIR] { c.env_remove(gone); }
     c.env("XCL_PRECOMPILE_PARENT", std::process::id().to_string());
     if std::env::var_os("XCL_DXC_THREADS").is_none() { c.env("XCL_DXC_THREADS", "2"); }
     if std::env::var_os("XCL_PIPELINE_THREADS").is_none() { c.env("XCL_PIPELINE_THREADS", "1"); }
-    c.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::piped()).creation_flags(CREATE_NO_WINDOW);
+    c.stdin(std::process::Stdio::null()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::piped()).creation_flags(CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS);
     c
 }
 
@@ -4805,21 +4806,22 @@ mod tests {
     /// 3 GB of commit for each, and one where there is no room.
     #[test]
     fn preparation_workers_leave_two_processors_and_follow_the_commit_left() {
-        assert_eq!(workers_for(32, 100_000), 28);
+        assert_eq!(workers_for(32, 100_000), 16);
         assert_eq!(workers_for(8, 100_000), 4);
-        assert_eq!(workers_for(32, 10_000), 3);
+        assert_eq!(workers_for(32, 10_000), 1);
+        assert_eq!(workers_for(16, 20_000), 2);
         assert_eq!(workers_for(2, 100_000), 1);
-        assert_eq!(workers_for(64, 1_000_000), 32);
+        assert_eq!(workers_for(64, 1_000_000), 16);
         assert_eq!(workers_for(32, 0), 1);
     }
 
-    /// The commit figures come in bytes: 6 GiB left on 16 logical processors is room for two
-    /// workers, not twelve; a commit that is not known (0, 0) gives one.
+    /// The commit figures come in bytes: 6 GiB left on 16 logical processors is under the 8 GB
+    /// kept free, so one worker; 64 GiB gives half the processors; an unknown commit (0, 0) one.
     #[test]
     fn preparation_workers_take_the_commit_left_in_bytes() {
         const GIB: u64 = 1 << 30;
-        assert_eq!(workers_for_commit(16, 10 * GIB, 16 * GIB), 2);
-        assert_eq!(workers_for_commit(16, 0, 64 * GIB), 12);
+        assert_eq!(workers_for_commit(16, 10 * GIB, 16 * GIB), 1);
+        assert_eq!(workers_for_commit(16, 0, 64 * GIB), 8);
         assert_eq!(workers_for_commit(16, 0, 0), 1);
         assert_eq!(workers_for_commit(16, 20 * GIB, 16 * GIB), 1);
     }

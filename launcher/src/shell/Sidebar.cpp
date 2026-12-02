@@ -379,7 +379,7 @@ void Sidebar::refresh()
         const bool paused = m_s.warmup.state() == WarmupController::State::PausedForRam;
         const bool runner = !pr.runnerId.isEmpty();
         const double f = runner ? (pr.total > 0 ? qMin(1.0, double(pr.done) / double(pr.total)) : -1) : pr.phaseFraction();
-        m_task->set(paused ? QStringLiteral("Paused at the RAM floor") : runner ? QStringLiteral("Pre-caching") : QStringLiteral("Warming up"),
+        m_task->set(paused ? QStringLiteral("Paused at the RAM floor") : QStringLiteral("Warming up"),
                     f, Page::Warmup, paused ? Theme::Role::Warning : Theme::Role::AccentText);
         Motion::reveal(m_task, true);
     } else if (const QString busy = m_s.runners.busyId(); !busy.isEmpty()) {

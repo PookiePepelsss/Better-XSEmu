@@ -498,10 +498,10 @@ void TestInGame::actionBarFitsTheSmallestWindow()
 
     Button* precache = nullptr;
     for (Button* b : m_w->gameDetailsPage()->findChildren<Button*>()) {
-        if (b->isVisible() && b->text() == QStringLiteral("Pre-cache"))
+        if (b->isVisible() && b->text() == QStringLiteral("Warm up"))
             precache = b;
     }
-    QVERIFY2(precache, "the runner's pre-cache button says Pre-cache, not the runner's whole name");
+    QVERIFY2(precache, "the runner's pre-cache button says Warm up, not the runner's whole name");
     QVERIFY2(precache->toolTip().contains(QStringLiteral("Foxhound")), qPrintable(precache->toolTip()));
     RunsWithSelector* picker = m_w->gameDetailsPage()->runsWith();
     QVERIFY(picker);

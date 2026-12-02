@@ -1282,7 +1282,7 @@ void DevLever::apply(const Options& o, Services& s, MainWindow& w)
         // the real pre-cache: fake-xsemu stands in for Kelvaroq's precompile (check, then build)
         QString error;
         if (!s.warmup.start(false, signal, &error))
-            QTextStream(stderr) << "cannot start the pre-cache: " << error << Qt::endl;
+            QTextStream(stderr) << "cannot start the warm-up: " << error << Qt::endl;
         if (!o.grab.isEmpty())
             QTimer::singleShot(3000, &w, [&w, path = o.grab] { grabAndQuit(w, path); });
         return;

@@ -1,5 +1,7 @@
 #include "ProcessTree.h"
 
+#include <algorithm>
+
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -40,13 +42,27 @@ void ProcessTree::setBackground()
 {
 #ifdef Q_OS_WIN
     setCreateProcessArgumentsModifier([](QProcess::CreateProcessArguments* args) {
-        args->flags |= CREATE_SUSPENDED | CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS;
+        args->flags |= CREATE_SUSPENDED | CREATE_NO_WINDOW | IDLE_PRIORITY_CLASS;
     });
-    if (m_job) {
-        JOBOBJECT_CPU_RATE_CONTROL_INFORMATION rate{};
-        rate.ControlFlags = JOB_OBJECT_CPU_RATE_CONTROL_ENABLE | JOB_OBJECT_CPU_RATE_CONTROL_HARD_CAP;
-        rate.CpuRate = 7500; // hundredths of a percent of all cores
-        SetInformationJobObject(m_job, JobObjectCpuRateControlInformation, &rate, sizeof(rate));
+    // keep a quarter of the cores (at least two) out of the job's reach, so the desktop and other
+    // programs never wait behind a compile; a hard CPU-rate cap paused the job in bursts instead
+    DWORD_PTR mine = 0, system = 0;
+    if (m_job && GetProcessAffinityMask(GetCurrentProcess(), &mine, &system)) {
+        std::vector<int> cores;
+        for (int i = 0; i < int(sizeof(DWORD_PTR) * 8); ++i)
+            if (system & (DWORD_PTR(1) << i))
+                cores.push_back(i);
+        const int spare = std::max(2, int(cores.size()) / 4);
+        if (int(cores.size()) > spare) {
+            DWORD_PTR mask = 0;
+            for (size_t i = spare; i < cores.size(); ++i) // the first cores carry most system work
+                mask |= DWORD_PTR(1) << cores[i];
+            JOBOBJECT_EXTENDED_LIMIT_INFORMATION limits{};
+            QueryInformationJobObject(m_job, JobObjectExtendedLimitInformation, &limits, sizeof(limits), nullptr);
+            limits.BasicLimitInformation.LimitFlags |= JOB_OBJECT_LIMIT_AFFINITY;
+            limits.BasicLimitInformation.Affinity = mask;
+            SetInformationJobObject(m_job, JobObjectExtendedLimitInformation, &limits, sizeof(limits));
+        }
     }
 #else
     setChildProcessModifier([] { ::setpgid(0, 0); ::nice(10); });

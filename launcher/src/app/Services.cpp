@@ -19,7 +19,7 @@ Services::Services(QObject* parent)
         if (emulator.isActive() && emulator.runnerId() == id)
             return QStringLiteral("%1 is running %2; stop the game first.").arg(name, emulator.game().title());
         if (warmup.isActive() && warmup.progress().runnerId == id)
-            return QStringLiteral("%1 is pre-caching %2; cancel the pre-cache first.").arg(name, warmup.game().title());
+            return QStringLiteral("%1 is warming up %2; cancel the warm-up first.").arg(name, warmup.game().title());
         return {};
     });
     emulator.setRunners(&runners);

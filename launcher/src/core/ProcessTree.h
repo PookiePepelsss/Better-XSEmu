@@ -15,8 +15,8 @@ public:
 
     void startTree(const QString& program, const QStringList& arguments);
 
-    // Call before starting: the tree runs below normal priority and may use at most 75 % of the
-    // CPU, so a long pre-cache leaves the PC usable.
+    // Call before starting: the tree runs at idle priority and off a quarter of the cores, so a
+    // long warm-up leaves the PC usable.
     void setBackground();
 
     // Kill every process in the tree at once.

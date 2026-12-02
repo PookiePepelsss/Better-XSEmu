@@ -63,7 +63,7 @@ QStringList RunnerSpec::requiredTools() const
 
 QString RunnerSpec::precacheUnsupportedReason() const
 {
-    return QStringLiteral("%1 has no shader pre-cache; it builds what it needs while the game runs.").arg(name);
+    return QStringLiteral("%1 has no shader warm-up; it builds what it needs while the game runs.").arg(name);
 }
 
 QString RunnerSpec::runtimeProblem() const
@@ -218,7 +218,7 @@ QString RunnerSpec::writeConfig(const QList<QPair<QString, QString>>& values) co
         s.replace(QLatin1Char('\\'), QLatin1String("\\\\")).replace(QLatin1Char('"'), QLatin1String("\\\""));
         return QLatin1Char('"') + s + QLatin1Char('"');
     };
-    QString text = QStringLiteral("# Written by NovaEmu before every run and pre-cache of %1; changes here are replaced.\n[paths]\n").arg(name);
+    QString text = QStringLiteral("# Written by NovaEmu before every run and warm-up of %1; changes here are replaced.\n[paths]\n").arg(name);
     for (const ConfigPath& p : configPaths) {
         const QString value = expand(p.value, values);
         if (value.isEmpty())
@@ -296,7 +296,7 @@ QList<RunnerSpec> build()
                     {{QStringLiteral("pso-precompile"), QStringLiteral("{gameDir}"), QStringLiteral("--used")}, {}, false,
                      RunnerSpec::PrecacheCancel::Kill, QStringLiteral("Building pipelines")}};
     xcl.precacheMethod = QStringLiteral("XCLNova.exe shaders --precompile");
-    xcl.precacheNote = QStringLiteral("Compiles the game's shaders, then builds the pipelines earlier runs used. The first pre-cache of a large game can take hours.");
+    xcl.precacheNote = QStringLiteral("Compiles the game's shaders, then builds the pipelines earlier runs used. The first warm-up of a large game can take hours.");
     xcl.stop = RunnerSpec::Stop::CloseWindow;
     xcl.stopGraceMs = 10000;
     xcl.embed = RunnerSpec::Embed::Docked;
@@ -318,7 +318,7 @@ QList<RunnerSpec> build()
         r.precache = {warm};
         r.precache.first().nothingNote = QStringLiteral("Play once with %1 to record pipelines, then warm up.").arg(name);
         r.precacheMethod = QStringLiteral("%1 warm").arg(r.executable);
-        r.precacheNote = QStringLiteral("Builds pipelines recorded while playing with %1. Play once before starting a pre-cache.").arg(name);
+        r.precacheNote = QStringLiteral("Builds pipelines recorded while playing with %1. Play once before starting a warm-up.").arg(name);
         r.stop = RunnerSpec::Stop::CloseWindow;
         r.stopGraceMs = 10000;
         return r;

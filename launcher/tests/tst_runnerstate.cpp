@@ -516,9 +516,9 @@ void TestRunnerState::changeLocationWaitsForItsRuns()
     p.runnerId = kId;
     s.warmup.simulateForScreenshot(WarmupController::State::Running, g, p);
     QVERIFY(!s.runners.relocate(kId, elsewhere, RunnerManager::Relocation::Move, &error));
-    QCOMPARE(error, QStringLiteral("fake-source is pre-caching Signal Garden; cancel the pre-cache first."));
+    QCOMPARE(error, QStringLiteral("fake-source is warming up Signal Garden; cancel the warm-up first."));
     QVERIFY(!s.runners.uninstall(kId, &error));
-    QCOMPARE(error, QStringLiteral("fake-source is pre-caching Signal Garden; cancel the pre-cache first."));
+    QCOMPARE(error, QStringLiteral("fake-source is warming up Signal Garden; cancel the warm-up first."));
     QVERIFY(!uninstall->isEnabled());
     s.warmup.simulateForScreenshot(WarmupController::State::Idle, g, {});
 

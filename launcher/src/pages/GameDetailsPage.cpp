@@ -825,7 +825,14 @@ void GameDetailsPage::refresh()
     // the bar has one line: the runner's name lives in the tooltip, not in the button (a long
     // VIctory (DexNom) label pushed the badge and the runs-with picker out of the window)
     if (!runner.speaksCoreProtocol()) {
-        m_secondary->setText(QStringLiteral("Pre-cache"));
+        // these runners also build what they miss while playing, so Play stays the main action
+        if (!playingThis) {
+            m_primary->setText(QStringLiteral("Play"));
+            m_primary->setIconName(QStringLiteral("play"));
+            m_primary->setProperty("warmup", false);
+            m_secondary->setProperty("warmup", true);
+        }
+        m_secondary->setText(QStringLiteral("Warm up"));
         m_secondary->setIconName(QStringLiteral("bolt"));
         m_secondary->setVisible(!playingThis && !runner.precache.isEmpty());
     }
@@ -880,12 +887,12 @@ void GameDetailsPage::refresh()
             stateDetail = QStringLiteral("%1 cache ready").arg(runner.name);
             tone = Theme::Tone::Success;
         } else if (pre && pre->result == WarmupRun::Result::Failed) {
-            stateText = QStringLiteral("Pre-cache failed");
-            stateDetail = QStringLiteral("%1 pre-cache failed").arg(runner.name);
+            stateText = QStringLiteral("Warm-up failed");
+            stateDetail = QStringLiteral("%1 warm-up failed").arg(runner.name);
             tone = Theme::Tone::Danger;
         } else {
-            stateText = QStringLiteral("Not pre-cached");
-            stateDetail = QStringLiteral("%1 keeps its own cache; run Pre-cache to build it.").arg(runner.name);
+            stateText = QStringLiteral("Not warmed up");
+            stateDetail = QStringLiteral("%1 keeps its own cache; run Warm up to build it.").arg(runner.name);
             tone = Theme::Tone::Neutral;
         }
     }
@@ -910,7 +917,7 @@ void GameDetailsPage::refresh()
     m_primary->setToolTip(held ? heldReason : QString());
     m_secondary->setToolTip(held ? heldReason
                           : runner.speaksCoreProtocol() ? QString()
-                                                        : QStringLiteral("Pre-cache with %1").arg(runner.name));
+                                                        : QStringLiteral("Warm up with %1").arg(runner.name));
     if (held) {
         stateText = tooOld ? QStringLiteral("The emulator build too old") : QStringLiteral("Emulator busy");
         tone = tooOld ? Theme::Tone::Danger : Theme::Tone::Warning;

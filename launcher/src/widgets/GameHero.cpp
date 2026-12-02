@@ -59,7 +59,8 @@ void GameHero::setGame(const QString& name, const QPixmap& cover, const QPixmap&
     m_cover->setVisible(!name.isEmpty());
     m_cover->setCover(cover, name);
     m_line->setStyle(name.isEmpty() ? Label::Style::BodyMedium : Label::Style::Small);
-    m_line->setRole(name.isEmpty() ? Theme::Role::Text : Theme::Role::Text2);
+    // over art the secondary grey is too faint to read
+    m_line->setRole(name.isEmpty() || !art.isNull() ? Theme::Role::Text : Theme::Role::Text2);
     if (art.cacheKey() != m_banner.cacheKey() || (art.isNull() && cover.cacheKey() != m_artKey)) {
         const QPixmap last = m_backdrop;
         m_banner = art;
@@ -117,12 +118,12 @@ void GameHero::paintEvent(QPaintEvent*)
             const QRectF area(0, 0, width(), height());
             const QSizeF s = QSizeF(m_banner.size()).scaled(area.size(), Qt::KeepAspectRatioByExpanding);
             b.drawPixmap(QRectF(area.center().x() - s.width() / 2, area.center().y() - s.height() * 0.3, s.width(), s.height()), m_banner, QRectF(m_banner.rect()));
-            // a wash of the panel's colour behind the name on the left, gone by the middle
+            // a wash of the panel's colour behind the text, which can run most of the width
             const QColor panel = Theme::instance().palette().surface;
             QLinearGradient wash(area.topLeft(), area.topRight());
-            wash.setColorAt(0, Theme::withAlpha(panel, 0.82));
-            wash.setColorAt(0.3, Theme::withAlpha(panel, 0.55));
-            wash.setColorAt(0.6, Theme::withAlpha(panel, 0));
+            wash.setColorAt(0, Theme::withAlpha(panel, 0.92));
+            wash.setColorAt(0.55, Theme::withAlpha(panel, 0.8));
+            wash.setColorAt(0.95, Theme::withAlpha(panel, 0.2));
             b.fillRect(area, wash);
         } else if (!m_art.isNull()) {
             const qreal w = qMin<qreal>(width() * 0.45, 360);

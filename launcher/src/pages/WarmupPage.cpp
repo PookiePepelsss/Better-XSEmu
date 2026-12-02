@@ -508,9 +508,9 @@ void WarmupPage::refresh()
     m_start->show();
     const bool unsupported = runner && !runner->supportsPrecache() && !active;
     m_start->setEnabled(cannot.isEmpty() && !active && !unsupported);
-    m_start->setText(active    ? (pr.runnerId.isEmpty() ? QStringLiteral("Warming up…") : QStringLiteral("Pre-caching…"))
+    m_start->setText(active    ? (pr.runnerId.isEmpty() ? QStringLiteral("Warming up…") : QStringLiteral("Warming up…"))
                      : unsupported ? QStringLiteral("Precaching unsupported")
-                                   : (runner ? QStringLiteral("Start pre-cache") : QStringLiteral("Start warm-up")));
+                                   : (runner ? QStringLiteral("Start warm-up") : QStringLiteral("Start warm-up")));
     m_start->setIconName(gameHolds ? QStringLiteral("lock") : QStringLiteral("bolt"));
     m_start->setToolTip(cannot);
 
@@ -824,7 +824,7 @@ void WarmupPage::refreshRunner(const RunnerSpec& spec, const Game& picked, bool 
 
     if (m_s.warmup.isActive()) {
         m_block->setState(ProgressBlock::State::Running);
-        m_block->setTitle(QStringLiteral("Pre-caching shaders with %1").arg(spec.name));
+        m_block->setTitle(QStringLiteral("Warming up shaders with %1").arg(spec.name));
         const QString step = pr.stepCount > 1 ? QStringLiteral("%1, step %2 of %3").arg(pr.phase).arg(pr.step).arg(pr.stepCount) : pr.phase;
         m_block->setSubtitle(joined({version, step}));
         m_block->setFraction(pr.total > 0 ? fractionOf(pr.done, pr.total) : -1);
@@ -871,12 +871,12 @@ void WarmupPage::refreshRunner(const RunnerSpec& spec, const Game& picked, bool 
             }
             m_block->setState(ProgressBlock::State::Finished);
             if (run.total <= 0) {
-                m_block->setTitle(QStringLiteral("Nothing to pre-cache yet"));
+                m_block->setTitle(QStringLiteral("Nothing to warm up yet"));
                 m_block->setSubtitle(version);
                 m_block->setFraction(1.0);
                 m_block->setNote(spec.precacheNote);
             } else {
-                m_block->setTitle(QStringLiteral("Pre-cache finished"));
+                m_block->setTitle(QStringLiteral("Warm-up finished"));
                 m_block->setSubtitle(QStringLiteral("%1 pipelines in %2 with %3").arg(Format::count(run.done), Format::duration(qint64(run.tookS + 0.5)), version));
                 m_block->setFraction(1.0);
                 m_block->setCount(builtOf(run.done, run.total));
@@ -896,7 +896,7 @@ void WarmupPage::refreshRunner(const RunnerSpec& spec, const Game& picked, bool 
             return;
         case State::Failed:
             m_block->setState(ProgressBlock::State::Failed);
-            m_block->setTitle(QStringLiteral("Pre-cache failed"));
+            m_block->setTitle(QStringLiteral("Warm-up failed"));
             m_block->setSubtitle(joined({comparable ? at : QString(), version}));
             m_block->setFraction(comparable ? fractionOf(run.done, run.total) : -1);
             m_block->setNote(QStringLiteral("%1 exited with code %2.").arg(spec.name, Format::exitCode(run.exitCode))
@@ -909,7 +909,7 @@ void WarmupPage::refreshRunner(const RunnerSpec& spec, const Game& picked, bool 
             return;
         default:
             m_block->setState(ProgressBlock::State::Cancelled);
-            m_block->setTitle(QStringLiteral("Pre-cache cancelled"));
+            m_block->setTitle(QStringLiteral("Warm-up cancelled"));
             m_block->setSubtitle(joined({comparable ? at : QString(), version}));
             m_block->setFraction(comparable ? fractionOf(run.done, run.total) : -1);
             m_block->setNote(QStringLiteral("What %1 built is kept in its own cache.").arg(spec.name));
@@ -934,18 +934,18 @@ void WarmupPage::refreshRunner(const RunnerSpec& spec, const Game& picked, bool 
     }
     const QString name = picked.title();
     if (last && last->result == WarmupRun::Result::Finished && last->total > 0)
-        m_block->setTitle(QStringLiteral("%1 is pre-cached with %2").arg(name, spec.name));
+        m_block->setTitle(QStringLiteral("%1 is warmed up with %2").arg(name, spec.name));
     else if (last && last->result == WarmupRun::Result::Failed)
-        m_block->setTitle(QStringLiteral("%1's last pre-cache with %2 failed").arg(name, spec.name));
+        m_block->setTitle(QStringLiteral("%1's last warm-up with %2 failed").arg(name, spec.name));
     else if (last && last->result == WarmupRun::Result::NothingToBuild)
-        m_block->setTitle(QStringLiteral("%1's last pre-cache with %2 had nothing to build").arg(name, spec.name));
+        m_block->setTitle(QStringLiteral("%1's last warm-up with %2 had nothing to build").arg(name, spec.name));
     else
         m_block->setTitle(QStringLiteral("%1 runs with %2").arg(name, spec.name));
     m_block->setSubtitle(last ? QStringLiteral("last run %1").arg(Format::ago(last->finishedAt).toLower()) : version);
     m_block->setNote(!spec.supportsPrecache()                                                 ? spec.precacheUnsupportedReason()
                      : last && last->result == WarmupRun::Result::NothingToBuild && !last->message.isEmpty() ? last->message
                                                                                                              : spec.precacheNote);
-    m_warm->setText(QStringLiteral("Pre-cache with %1").arg(spec.name));
+    m_warm->setText(QStringLiteral("Warm up with %1").arg(spec.name));
     m_fullPass = false;
     m_warm->setEnabled(cannot.isEmpty());
     m_warm->setToolTip(cannot);

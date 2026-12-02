@@ -277,7 +277,7 @@ void TestRunners::precacheCapability()
     QVERIFY(port.precache.isEmpty());
     QVERIFY(!port.supportsPrecache());
     QCOMPARE(port.precacheUnsupportedReason(),
-             QStringLiteral("Example Port has no shader pre-cache; it builds what it needs while the game runs."));
+             QStringLiteral("Example Port has no shader warm-up; it builds what it needs while the game runs."));
 }
 
 void TestRunners::parsers_data()
