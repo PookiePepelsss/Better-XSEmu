@@ -216,7 +216,7 @@ void showStopFirst(QWidget* window, Services& s, const Game& game, std::function
     }
     if (s.gate.owner() == ProcessGate::Owner::Warmup) {
         begin(d, QStringLiteral("bolt"), Theme::Tone::Warning, QStringLiteral("Cancel the warm-up first?"));
-        d->body()->addWidget(paragraph(QStringLiteral("%1 can't start while the shader warm-up for %2 runs, because VIctory-NVIDIA runs one process at a time. Compiles in flight finish before it stops.").arg(game.title(), owner)));
+        d->body()->addWidget(paragraph(QStringLiteral("%1 can't start while the shader warm-up for %2 runs, because the emulator runs one process at a time. Compiles in flight finish before it stops.").arg(game.title(), owner)));
         d->addButton(closeButton(d, QStringLiteral("Keep warming up")));
         d->addButton(actionButton(d, QStringLiteral("Cancel and play %1").arg(game.title()), [&s, retry] {
             s.gate.stopOwner();
@@ -230,8 +230,8 @@ void showStopFirst(QWidget* window, Services& s, const Game& game, std::function
     begin(d, QStringLiteral("stop"), Theme::Tone::Warning, QStringLiteral("Stop %1 first?").arg(owner));
     const qint64 heldBytes = s.emulator.stats().heldBytes;
     QString why = QStringLiteral("%1 can't start while %2 is %3.").arg(game.title(), owner, paused ? QStringLiteral("paused") : QStringLiteral("running"));
-    why += heldBytes > 0 ? QStringLiteral(" It still holds %1, and VIctory-NVIDIA runs one game at a time.").arg(Format::gigabytes(heldBytes))
-                         : QStringLiteral(" VIctory-NVIDIA runs one game at a time.");
+    why += heldBytes > 0 ? QStringLiteral(" It still holds %1, and the emulator runs one game at a time.").arg(Format::gigabytes(heldBytes))
+                         : QStringLiteral(" the emulator runs one game at a time.");
     d->body()->addWidget(paragraph(why));
     d->body()->addSpacing(16);
 
@@ -334,8 +334,8 @@ void showNotEnoughRam(QWidget* window, const Game& game, const EmulatorControlle
     const qint64 floorMb = EmulatorController::kRamFloorMb;
     const qint64 extraMb = qMax<qint64>(0, check.needMb - floorMb);
     QString body = extraMb > 0
-        ? QStringLiteral("%1 needs %2 free to start: the %3 you set in Settings, plus the 1 GB floor VIctory-NVIDIA keeps free.").arg(game.title(), Format::gigabytesFromMb(check.needMb), Format::gigabytesFromMb(extraMb))
-        : QStringLiteral("VIctory-NVIDIA keeps 1 GB of RAM free while %1 runs, and stops the game below that.").arg(game.title());
+        ? QStringLiteral("%1 needs %2 free to start: the %3 you set in Settings, plus the 1 GB floor the emulator keeps free.").arg(game.title(), Format::gigabytesFromMb(check.needMb), Format::gigabytesFromMb(extraMb))
+        : QStringLiteral("The emulator keeps 1 GB of RAM free while %1 runs, and stops the game below that.").arg(game.title());
     body += QStringLiteral(" This PC has %1 free right now.").arg(Format::gigabytesFromMb(check.freeMb));
     auto* text = paragraph(body);
     d->body()->addWidget(text);
@@ -470,7 +470,7 @@ void LaunchErrors::confirmPlay(QWidget* window, Services& s, const Game& game, s
 bool LaunchErrors::chooseEmulator(QWidget* parent, AppSettings& settings)
 {
     const QString picked = QFileDialog::getOpenFileName(parent, QStringLiteral("Choose the emulator"), QFileInfo(settings.emulatorPath()).absolutePath(),
-                                                        QStringLiteral("VIctory-NVIDIA (XSEmu.exe xcl.exe);;Programs (*.exe);;All files (*)"));
+                                                        QStringLiteral("The emulator (XSEmu.exe xcl.exe);;Programs (*.exe);;All files (*)"));
     if (picked.isEmpty())
         return false;
     settings.setEmulatorPathOverride(picked);
@@ -510,7 +510,7 @@ void LaunchErrors::showLaunchProblem(QWidget* window, Services& s, const Game& g
     }
     case P::EmulatorTooOld: {
         auto* d = new Dialog(window, 500);
-        begin(d, QStringLiteral("warning"), Theme::Tone::Danger, QStringLiteral("This VIctory-NVIDIA build is too old for the launcher"));
+        begin(d, QStringLiteral("warning"), Theme::Tone::Danger, QStringLiteral("This emulator build is too old for the launcher"));
         d->body()->addWidget(paragraph(check.reason));
         d->body()->addSpacing(12);
         d->body()->addWidget(pathBox(s.settings.emulatorPath()));
@@ -526,7 +526,7 @@ void LaunchErrors::showLaunchProblem(QWidget* window, Services& s, const Game& g
         auto* d = new Dialog(window, 500);
         begin(d, QStringLiteral("download"), Theme::Tone::Accent, QStringLiteral("%1 is not installed").arg(runner.name));
         d->body()->addWidget(paragraph(check.reason));
-        d->addButton(actionButton(d, QStringLiteral("Play with VIctory-NVIDIA"), [&s, game, retry] {
+        d->addButton(actionButton(d, QStringLiteral("Play with the emulator"), [&s, game, retry] {
             s.settings.setGameOverride(game.titleId(), QStringLiteral("runner"), QString::fromLatin1(Runners::defaultRunnerId()));
             retry();
         }, Button::Variant::Secondary));
@@ -609,13 +609,13 @@ LaunchErrors::ExitReport LaunchErrors::describeExit(const EmulatorController::Ex
         r.icon = QStringLiteral("warning");
         r.status = QStringLiteral("Stopped \u00B7 crashed");
         r.title = QStringLiteral("%1 crashed").arg(title);
-        r.body = (info.message.isEmpty() ? QStringLiteral("VIctory-NVIDIA stopped unexpectedly%1.").arg(after) : info.message) + saved;
+        r.body = (info.message.isEmpty() ? QStringLiteral("The emulator stopped unexpectedly%1.").arg(after) : info.message) + saved;
         break;
     case K::Error:
         r.icon = QStringLiteral("warning");
         r.status = QStringLiteral("Couldn't start");
         r.title = QStringLiteral("%1 couldn't start").arg(title);
-        r.body = info.message.isEmpty() ? QStringLiteral("VIctory-NVIDIA reported an error while starting the game.") : info.message;
+        r.body = info.message.isEmpty() ? QStringLiteral("The emulator reported an error while starting the game.") : info.message;
         break;
     }
     const bool report = QFileInfo::exists(Paths::reportJson(info.game.titleId()));

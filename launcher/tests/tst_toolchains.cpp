@@ -48,7 +48,7 @@ ToolCheck check(const QString& tool, ToolCheck::State state)
 QList<RunnerTools> mandatoryVictory()
 {
     return {RunnerTools{QStringLiteral("fake-mandy"), QStringLiteral("Mandy"), {QStringLiteral("git"), QStringLiteral("msvc"), QStringLiteral("rust")}},
-            RunnerTools{QStringLiteral("victory-nvidia"), QStringLiteral("VIctory"), {QStringLiteral("git"), QStringLiteral("msvc"), QStringLiteral("rust")}}};
+            RunnerTools{QStringLiteral("foxhound"), QStringLiteral("VIctory"), {QStringLiteral("git"), QStringLiteral("msvc"), QStringLiteral("rust")}}};
 }
 
 }
@@ -93,7 +93,7 @@ void TestToolchains::msvcMissingBlocksWhenTheLauncherCannotInstallIt()
     const ToolchainNotice n = noticeFor(r, mandatoryVictory());
     QVERIFY2(n.text.contains(QStringLiteral("can't be built on this PC")), qPrintable(n.text));
     QVERIFY2(n.blockedIds.contains(QStringLiteral("fake-mandy")), qPrintable(n.blockedIds.join(QLatin1Char(','))));
-    QVERIFY(n.blockedIds.contains(QStringLiteral("victory-nvidia")));
+    QVERIFY(n.blockedIds.contains(QStringLiteral("foxhound")));
     QVERIFY2(n.text.contains(QStringLiteral("Check again")), qPrintable(n.text));
     // the page's link list names the page that fixes it
     bool msvcLink = false;

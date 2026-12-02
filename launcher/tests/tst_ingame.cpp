@@ -60,7 +60,6 @@ private slots:
     void ps5GamePageShowsOnlyItsRunner();
     void longHeroNameKeepsItsActionsInside();
     void qualityPresetsOffWithoutCore();
-    void runnerChoicesArePerGame();
 
 private:
     QAbstractButton* button(const char* name) const;
@@ -180,7 +179,7 @@ void TestInGame::playPauseOverlayFullscreenBack()
 
 void TestInGame::runnerKeepsItsOwnWindow()
 {
-    const RunnerSpec* spec = Runners::find(QStringLiteral("victory-nvidia"));
+    const RunnerSpec* spec = Runners::find(QStringLiteral("foxhound"));
     QVERIFY(spec);
     const QString exe = QDir(spec->installDir()).filePath(spec->executable);
     QDir().mkpath(QFileInfo(exe).absolutePath());
@@ -192,11 +191,11 @@ void TestInGame::runnerKeepsItsOwnWindow()
     rec.close();
 
     const Game game = fixtureGame(QStringLiteral("Signal Garden"));
-    m_s->settings.setGameOverride(game.titleId(), QStringLiteral("runner"), QStringLiteral("victory-nvidia"));
+    m_s->settings.setGameOverride(game.titleId(), QStringLiteral("runner"), QStringLiteral("foxhound"));
     EmulatorController& emu = m_s->emulator;
     m_w->play(game);
     QVERIFY(emu.isActive());
-    QCOMPARE(emu.runner().id, QStringLiteral("victory-nvidia"));
+    QCOMPARE(emu.runner().id, QStringLiteral("foxhound"));
     QVERIFY(!m_w->isInGame()); // never embedded: the library stays, the game gets its own window
     QVERIFY(!emu.canPause() && !emu.canOverlay());
     if (QGuiApplication::platformName() != QLatin1String("xcb") && QGuiApplication::platformName() != QLatin1String("windows")) {
@@ -275,7 +274,7 @@ void TestInGame::xsemuWarmupIsOff()
 
     QString error;
     QVERIFY(!m_s->warmup.start(false, garden, &error));
-    QCOMPARE(error, QStringLiteral("The VIctory-NVIDIA warm-up is turned off in this build."));
+    QCOMPARE(error, QStringLiteral("The emulator warm-up is turned off in this build."));
     QVERIFY(m_s->gate.isFree());
     QCOMPARE(m_s->warmup.state(), WarmupController::State::Idle);
 
@@ -311,7 +310,7 @@ void TestInGame::xsemuWarmupIsOff()
     }
     QVERIFY(warmupPage);
     const QString page = visibleText(warmupPage);
-    QVERIFY2(page.contains(QLatin1String("The VIctory-NVIDIA warm-up is turned off in this build.")), qPrintable(page));
+    QVERIFY2(page.contains(QLatin1String("The emulator warm-up is turned off in this build.")), qPrintable(page));
     QVERIFY2(!page.contains(QLatin1String("Start warm-up")) && !page.contains(QLatin1String("Warm up ")) && !page.contains(QLatin1String("Retry")), qPrintable(page));
 
     m_s->settings.setXsemuWarmup(true);
@@ -367,7 +366,7 @@ void TestInGame::warmupFailureOffersContinueAndPlay()
     const QString page = labels.join(QLatin1Char('\n'));
     // a crash has no done line, so the card says where it stopped rather than claiming a total
     QVERIFY2(page.contains(QLatin1String("stopped in bound pipelines at 2,180 of 3,120")), qPrintable(page));
-    QVERIFY2(page.contains(QLatin1String("VIctory-NVIDIA exited with code 3")), qPrintable(page));
+    QVERIFY2(page.contains(QLatin1String("The emulator exited with code 3")), qPrintable(page));
     QVERIFY2(page.contains(QLatin1String("Continue goes on from where this pass stopped")), qPrintable(page));
     // Continue, Play and a full pass are all offered, and nothing is stuck: no Cancel, no running bar
     QVERIFY2(shown.contains(QStringLiteral("Continue")), qPrintable(shown.join(QLatin1Char('|'))));
@@ -493,7 +492,7 @@ void TestInGame::actionBarFitsTheSmallestWindow()
 {
     const Game garden = fixtureGame(QStringLiteral("Signal Garden"));
     QTRY_VERIFY_WITH_TIMEOUT(m_s->library.game(garden.titleId()).isValid(), 10000);
-    m_s->settings.setGameOverride(garden.titleId(), QStringLiteral("runner"), QStringLiteral("victory-nvidia"));
+    m_s->settings.setGameOverride(garden.titleId(), QStringLiteral("runner"), QStringLiteral("foxhound"));
     m_w->showGameDetails(garden);
     QApplication::processEvents();
 
@@ -503,7 +502,7 @@ void TestInGame::actionBarFitsTheSmallestWindow()
             precache = b;
     }
     QVERIFY2(precache, "the runner's pre-cache button says Pre-cache, not the runner's whole name");
-    QVERIFY2(precache->toolTip().contains(QStringLiteral("VIctory-NVIDIA")), qPrintable(precache->toolTip()));
+    QVERIFY2(precache->toolTip().contains(QStringLiteral("Foxhound")), qPrintable(precache->toolTip()));
     RunsWithSelector* picker = m_w->gameDetailsPage()->runsWith();
     QVERIFY(picker);
     QVERIFY2(picker->minimumSizeHint().width() < picker->sizeHint().width(), "the picker can give up room to its name");
@@ -580,10 +579,6 @@ void TestInGame::shippedDesignSurfaces()
     QVERIFY2(pinnedLine, "the picker line says Series X only");
     QTest::keyClick(m_w.get(), Qt::Key_Escape);
 
-    // the runner's own per-game choices are a card on Game details (#85)
-    m_s->settings.setGameOverride(garden.titleId(), QStringLiteral("runner"), QStringLiteral("victory-nvidia"));
-    QTRY_VERIFY_WITH_TIMEOUT(m_w->gameDetailsPage()->findChild<QWidget*>(QStringLiteral("runnerSettingsCard"))->isVisibleTo(m_w->gameDetailsPage()), 5000);
-    QVERIFY(m_w->gameDetailsPage()->findChild<SegmentedControl*>(QStringLiteral("runnerSetting-fps")));
 }
 
 // A PS5 dump runs with KytyPS5 only: its page lists PS5 runners, and the Xbox-only cards are gone
@@ -606,7 +601,7 @@ void TestInGame::ps5GamePageShowsOnlyItsRunner()
             ps5 = g;
     QVERIFY(ps5.isValid());
     // an Xbox runner saved for it is never what it starts with
-    m_s->settings.setGameOverride(ps5.titleId(), QStringLiteral("runner"), QStringLiteral("victory-nvidia"));
+    m_s->settings.setGameOverride(ps5.titleId(), QStringLiteral("runner"), QStringLiteral("foxhound"));
     QCOMPARE(m_s->emulator.runnerFor(ps5).id, QString::fromLatin1(Runners::KytyPS5));
 
     m_w->showGameDetails(ps5);
@@ -616,7 +611,7 @@ void TestInGame::ps5GamePageShowsOnlyItsRunner()
     QTRY_VERIFY_WITH_TIMEOUT(page->findChild<QWidget*>(QStringLiteral("runnerSettingsCard"))->isVisibleTo(page), 5000);
     page->runsWith()->openPicker();
     QVERIFY(m_w->findChild<QWidget*>(QStringLiteral("runsWith-kytyps5")));
-    QVERIFY(!m_w->findChild<QWidget*>(QStringLiteral("runsWith-victory-nvidia")));
+    QVERIFY(!m_w->findChild<QWidget*>(QStringLiteral("runsWith-foxhound")));
     QTest::keyClick(m_w.get(), Qt::Key_Escape);
 }
 
@@ -701,42 +696,6 @@ void TestInGame::qualityPresetsOffWithoutCore()
     QVERIFY(!LaunchConfig::qualityPreset(m_s->settings, id));
     QVERIFY(!LaunchConfig::runEnvironment(QProcessEnvironment(), m_s->settings, id).contains(QStringLiteral("XCL_UPSCALER")));
     QVERIFY(!LaunchConfig::titleValues(m_s->settings, id).contains(QStringLiteral("title_memory_mb")));
-}
-
-// The runner's own choices for this game (RunnerSpec::settings) get a row each on Game details, for
-// the runner the game runs with only; the choice is stored in the game's overrides, Default clears
-// it, and a runner that takes none leaves the card away. XSEmu Core's own keys stay where they are.
-void TestInGame::runnerChoicesArePerGame()
-{
-    const Game garden = fixtureGame(QStringLiteral("Signal Garden"));
-    QTRY_VERIFY_WITH_TIMEOUT(m_s->library.game(garden.titleId()).isValid(), 10000);
-    m_w->showGameDetails(garden);
-    QApplication::processEvents();
-    const QString id = garden.titleId();
-    GameDetailsPage* page = m_w->gameDetailsPage();
-    QVERIFY2(!page->findChild<SegmentedControl*>(QStringLiteral("runnerSetting-fps")), "Core takes no runner choices");
-
-    // VIctory-NVIDIA takes a frame cap for one game, and nothing is chosen until the player chooses
-    m_s->settings.setGameOverride(id, QStringLiteral("runner"), QStringLiteral("victory-nvidia"));
-    QTRY_VERIFY_WITH_TIMEOUT(page->findChild<SegmentedControl*>(QStringLiteral("runnerSetting-fps")), 5000);
-    SegmentedControl* fps = page->findChild<SegmentedControl*>(QStringLiteral("runnerSetting-fps"));
-    QVERIFY2(fps->isVisibleTo(page), "the runner's card is shown with its row");
-    QCOMPARE(fps->currentIndex(), 0);
-    QVERIFY2(fps->items().first().startsWith(QStringLiteral("Default")), qPrintable(fps->items().join(QLatin1Char('|'))));
-    const int sixty = fps->items().indexOf(QStringLiteral("60"));
-    QVERIFY(sixty > 0);
-    fps->setCurrentIndex(sixty);
-    QTRY_COMPARE(m_s->settings.gameOverrides(id).value(QStringLiteral("fps")).toString(), QStringLiteral("16667"));
-    QTRY_COMPARE(fps->currentIndex(), sixty);
-
-    // its Default takes the choice out of the game's overrides
-    fps->setCurrentIndex(0);
-    QTRY_VERIFY(!m_s->settings.gameOverrides(id).contains(QStringLiteral("fps")));
-
-    // a runner whose pin offers no switch of its own leaves the card empty again
-    m_s->settings.setGameOverride(id, QStringLiteral("runner"), QStringLiteral("fake-release"));
-    QTRY_VERIFY_WITH_TIMEOUT(!page->findChild<SegmentedControl*>(QStringLiteral("runnerSetting-fps")), 5000);
-    QVERIFY2(!m_s->settings.gameOverrides(id).contains(QStringLiteral("fps")), "another runner's choice is left as it was");
 }
 
 // A long display name must not impose its whole width on the Library hero: its actions sit in the

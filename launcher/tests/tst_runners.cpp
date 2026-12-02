@@ -193,7 +193,7 @@ void TestRunners::initTestCase()
                                                                 {QStringLiteral("url"), QUrl::fromLocalFile(m_zip).toString()},
                                                                 {QStringLiteral("executable"), QStringLiteral("native/engine")}});
     feed.insert(QStringLiteral("fake-no-precache"), QJsonObject{{QStringLiteral("keep"), true}});
-    for (const char* id : {"victory-nvidia", "fake-port", "fake-port-b", "fake-mandy", "fake-lite", "fake-hound", "fake-archive", "fake-archive-b"})
+    for (const char* id : {"foxhound", "fake-port", "fake-port-b", "fake-mandy", "fake-lite", "fake-hound", "fake-archive", "fake-archive-b"})
         feed.insert(QLatin1String(id), QJsonObject{{QStringLiteral("keep"), true}});
     feed.insert(QStringLiteral("fake-source"), QJsonObject{{QStringLiteral("commit"), m_commit.isEmpty() ? QString(40, QLatin1Char('0')) : m_commit},
                                                                {QStringLiteral("repo"), QUrl::fromLocalFile(repo).toString()},
@@ -219,9 +219,22 @@ void TestRunners::initTestCase()
 void TestRunners::curatedList()
 {
     const QList<RunnerSpec>& list = Runners::curated();
-    // VIctory-NVIDIA, then KytyPS5; the feed adds the tests' stand-ins after them
-    QCOMPARE(list.first().id, QString::fromLatin1(Runners::VictoryNvidia));
-    QCOMPARE(list.at(1).id, QString::fromLatin1(Runners::KytyPS5));
+    // Foxhound, then KytyPS5; the feed adds the tests' stand-ins after them
+    QCOMPARE(list.first().id, QString::fromLatin1(Runners::DefaultRunner));
+    QCOMPARE(list.at(1).id, QStringLiteral("jaxe"));
+    QCOMPARE(list.at(3).id, QString::fromLatin1(Runners::KytyPS5));
+    // the three VIctory forks: Foxhound and jaxe from their releases, ReVIctory from source; the AMD ones
+    // are what an AMD card is recommended
+    for (const char* id : {"foxhound", "jaxe", "revictory"}) {
+        const RunnerSpec* r = Runners::find(QString::fromLatin1(id));
+        QVERIFY2(r && r->isPinned() && !r->custom && !r->precache.isEmpty(), id);
+        QCOMPARE(r->launchArgs.first(), QStringLiteral("run"));
+        QCOMPARE(r->precache.first().progressFile, QStringLiteral("{cacheDir}/pipelines/warm-done.txt"));
+    }
+    QCOMPARE(Runners::find(QStringLiteral("jaxe"))->install, RunnerSpec::Install::ReleaseAsset);
+    QCOMPARE(Runners::find(QStringLiteral("jaxe"))->executable, QStringLiteral("jaxe.exe"));
+    QCOMPARE(Runners::find(QStringLiteral("revictory"))->install, RunnerSpec::Install::BuildFromSource);
+    QCOMPARE(Runners::find(QStringLiteral("revictory"))->recommendFor, RunnerSpec::Vendor::Amd);
     QVERIFY(!Runners::find(QStringLiteral("xsemu-core"))); // XSEmu Nova is gone
     for (const RunnerSpec& r : list) {
         QVERIFY2(Runners::find(r.id) == &r, qPrintable(r.id));
@@ -246,7 +259,7 @@ void TestRunners::curatedList()
 // that offers or refuses a pre-cache reads these two answers rather than the runner's id.
 void TestRunners::precacheCapability()
 {
-    const RunnerSpec* k = Runners::find(QStringLiteral("victory-nvidia"));
+    const RunnerSpec* k = Runners::find(QStringLiteral("foxhound"));
     QVERIFY(k);
     QVERIFY(k->supportsPrecache());
 
@@ -309,7 +322,7 @@ void TestRunners::installsStandaloneExecutable()
     QCOMPARE(payload.write(bytes), bytes.size());
     payload.close();
 
-    RunnerSpec spec = *Runners::find(QStringLiteral("victory-nvidia"));
+    RunnerSpec spec = *Runners::find(QStringLiteral("foxhound"));
     spec.id = QStringLiteral("standalone-fixture");
     spec.assetName = spec.executable = QStringLiteral("standalone.exe");
     spec.assetUrl = QUrl::fromLocalFile(asset).toString();
@@ -346,7 +359,7 @@ void TestRunners::installsStandaloneExecutable()
 // the background once the new copy installs, so the runtime is copied across before that happens.
 void TestRunners::copyPlacedRuntimeCoversARebuildElsewhere()
 {
-    RunnerSpec spec = *Runners::find(QStringLiteral("victory-nvidia"));
+    RunnerSpec spec = *Runners::find(QStringLiteral("foxhound"));
     spec.id = QStringLiteral("carry-runtime-fixture");
     spec.runtimeFile = QStringLiteral("D3D12/D3D12Core.dll");
     const QString oldDir = m_dir.filePath(QStringLiteral("carry-old"));
@@ -389,7 +402,7 @@ void TestRunners::reinstallKeepsPlacedRuntime()
     QCOMPARE(payload.write("fixture, not a real executable"), 30);
     payload.close();
 
-    RunnerSpec spec = *Runners::find(QStringLiteral("victory-nvidia"));
+    RunnerSpec spec = *Runners::find(QStringLiteral("foxhound"));
     spec.id = QStringLiteral("keep-runtime-fixture");
     spec.assetName = spec.executable = QStringLiteral("keep-runtime.exe");
     spec.assetUrl = QUrl::fromLocalFile(asset).toString();

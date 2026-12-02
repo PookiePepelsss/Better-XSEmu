@@ -1,5 +1,6 @@
 #include "Runner.h"
 
+#include "CustomRunner.h"
 #include "Game.h"
 #include "Paths.h"
 
@@ -273,51 +274,68 @@ QList<RunnerSpec> build()
     QList<RunnerSpec> list;
 
 
-    RunnerSpec nv;
-    nv.id = QStringLiteral("victory-nvidia");
-    nv.name = QStringLiteral("VIctory-NVIDIA");
-    nv.repo = QStringLiteral("trustno1-coder/VIctory-NVIDIA");
-    nv.badge = QStringLiteral("NVIDIA RTX");
-    nv.recommendFor = RunnerSpec::Vendor::Nvidia;
-    nv.recommendWhy = QStringLiteral("VIctory-NVIDIA is tuned for NVIDIA RTX GPUs");
-    nv.summary = QStringLiteral("VIctory fork for NVIDIA RTX, with DLSS and optional frame generation. The default.");
-    nv.licence = QStringLiteral("GPL-3.0");
-    nv.note = QStringLiteral("Starts in Series S mode. DLSS needs NVIDIA's files, which this release does not include. "
-                             "The runner can fetch optional graphics components itself, including the Direct3D 12 runtime on Windows 10.");
-    nv.windowsOnly = true;
-    nv.install = RunnerSpec::Install::ReleaseAsset;
-    nv.releaseTag = QStringLiteral("v2026.11.29.05");
-    nv.assetName = QStringLiteral("victory.exe");
-    nv.assetSha256 = QStringLiteral("80612b22a3cb76503a361caf241afd54d110c64ffc2a6e0efd9b7edb30415a3f");
-    nv.executable = nv.assetName;
-    nv.launchArgs = {QStringLiteral("play"), QStringLiteral("{gameExe}"), QStringLiteral("--series-s")};
-    nv.environment = {{QStringLiteral("VICTORY_HOME"), QStringLiteral("{runnerDir}")},
-                      {QStringLiteral("VICTORY_GAME_DIR"), QStringLiteral("{gameExeDir}")},
-                      {QStringLiteral("VICTORY_CACHE_DIR"), QStringLiteral("{runnerDir}/cache")},
-                      {QStringLiteral("VICTORY_DATA_DIR"), QStringLiteral("{runnerDir}/data")},
-                      {QStringLiteral("VICTORY_PIPELINE_BOOK"), QStringLiteral("1")},
-                      {QStringLiteral("VICTORY_HOST_WAVE"), QStringLiteral("32")}};
-    nv.clearEnvironment = {QStringLiteral("VICTORY_CONFIG"), QStringLiteral("VICTORY_KEYS")};
-    // `victory play` clears every other VICTORY_* variable it was started with, so a switch has to be
-    // an argument. Its F1 menu saves VICTORY_MENU_* choices to victory-settings.txt and reads them
-    // over its own --fps/--dlss/--framegen flags, so only what wins over that file is offered here:
-    // `--set` is applied after the saved choices (play.rs, settings()). DLSS and frame generation
-    // stay in its F1 menu, which is where the file those two live in is written.
-    nv.settings = {{QStringLiteral("fps"), QStringLiteral("Frame rate cap"),
-                    QStringLiteral("VICTORY_FRAME_INTERVAL_US: the rate frames begin at, over whatever the F1 menu saved. 30 is the title's own rate."),
-                    {QStringLiteral("Default (no cap)"), QStringLiteral("30"), QStringLiteral("60"), QStringLiteral("120")},
-                    {QString(), QStringLiteral("33333"), QStringLiteral("16667"), QStringLiteral("8333")},
-                    {}, {QStringLiteral("--set"), QStringLiteral("VICTORY_FRAME_INTERVAL_US={value}")}}};
-    nv.cacheDir = QStringLiteral("{runnerDir}/cache");
-    nv.precache = {{{QStringLiteral("warm")}, QStringLiteral("victory-warm"), false,
-                    RunnerSpec::PrecacheCancel::Kill, QStringLiteral("Building pipelines"),
-                    {QStringLiteral("{cacheDir}/pipelines/known-pipelines.bin")},
-                    QStringLiteral("Play once with VIctory-NVIDIA to record pipelines, then warm up.")}};
-    nv.precacheNote = QStringLiteral("Builds pipelines recorded while playing with VIctory-NVIDIA. Play once before starting a pre-cache.");
-    nv.precacheMethod = QStringLiteral("victory.exe warm");
+    // The Xbox runners: VIctory forks for any Xbox title. They share VIctory's `run <exe> --console`,
+    // its VICTORY_* paths (jaxe takes the old names too) and its `warm`, so they are made the way a
+    // user-added fork is (CustomRunner::victory), with `warm` as the warm-up step.
     // `warm` prints a line only every 1000 pipelines; the file it adds each made one to moves the bar between
-    nv.precache.first().progressFile = QStringLiteral("{cacheDir}/pipelines/warm-done.txt");
-    list << nv;
+    const RunnerSpec::PrecacheStep warm{{QStringLiteral("warm")}, QStringLiteral("victory-warm"), false, RunnerSpec::PrecacheCancel::Kill,
+                                        QStringLiteral("Building pipelines"), {QStringLiteral("{cacheDir}/pipelines/known-pipelines.bin")},
+                                        {}, QStringLiteral("{cacheDir}/pipelines/warm-done.txt")};
+    const auto fork = [&warm](const QString& id, const QString& name, const QString& repo, const QString& commit, const QString& tree) {
+        RunnerSpec r = *CustomRunner::victory(repo, QJsonObject{{QStringLiteral("commit"), commit}, {QStringLiteral("tree"), tree},
+                                                                {QStringLiteral("needsTables"), false}});
+        r.id = id;
+        r.name = name;
+        r.custom = false;
+        r.badge.clear();
+        r.precache = {warm};
+        r.precache.first().nothingNote = QStringLiteral("Play once with %1 to record pipelines, then warm up.").arg(name);
+        r.precacheMethod = QStringLiteral("%1 warm").arg(r.executable);
+        r.precacheNote = QStringLiteral("Builds pipelines recorded while playing with %1. Play once before starting a pre-cache.").arg(name);
+        r.stop = RunnerSpec::Stop::CloseWindow;
+        r.stopGraceMs = 10000;
+        return r;
+    };
+    const auto release = [](RunnerSpec& r, const QString& tag, const QString& asset, const QString& sha256, const QString& exe) {
+        r.install = RunnerSpec::Install::ReleaseAsset;
+        r.commit.clear();
+        r.tree.clear();
+        r.toolchains.clear();
+        r.buildSteps.clear();
+        r.artifacts.clear();
+        r.releaseTag = tag;
+        r.assetName = asset;
+        r.assetSha256 = sha256;
+        r.executable = exe;
+        r.precacheMethod = QStringLiteral("%1 warm").arg(exe);
+    };
+
+    RunnerSpec fh = fork(QStringLiteral("foxhound"), QStringLiteral("Foxhound"), QStringLiteral("readmet3xt-lab/foxhound"), QString(40, QLatin1Char('0')), QString(40, QLatin1Char('0'))); // a release: no commit
+    release(fh, QStringLiteral("v0.8.2"), QStringLiteral("foxhound-windows-x64.zip"),
+            QStringLiteral("cef02b7ced6347a59dde0e3088c14bb6e6255034d0451a3121804261908b72ee"), QStringLiteral("victory.exe"));
+    fh.badge = QStringLiteral("NVIDIA · AMD");
+    fh.recommendFor = RunnerSpec::Vendor::Nvidia;
+    fh.recommendWhy = QStringLiteral("Foxhound is developed on NVIDIA RTX");
+    fh.summary = QStringLiteral("Xbox Series compatibility layer for NVIDIA RTX and AMD Radeon, with DLSS or FSR. The default.");
+    fh.note = QStringLiteral("Developed on NVIDIA RTX; AMD cards run with FSR in DLSS's place. DLSS needs NVIDIA's Streamline SDK, FSR AMD's FidelityFX SDK.");
+
+    RunnerSpec jx = fork(QStringLiteral("jaxe"), QStringLiteral("jaxe"), QStringLiteral("eikkapine/jaxe"), QString(40, QLatin1Char('0')), QString(40, QLatin1Char('0'))); // a release: no commit
+    release(jx, QStringLiteral("v2026.12.01.1"), QStringLiteral("jaxe-v2026.12.01.1.zip"),
+            QStringLiteral("eae7678a603ad36b41bdda79e500d373201192ffeb81bfa4457d5d7824273920"), QStringLiteral("jaxe.exe"));
+    jx.badge = QStringLiteral("AMD");
+    jx.recommendFor = RunnerSpec::Vendor::Amd;
+    jx.recommendWhy = QStringLiteral("jaxe is tuned for AMD Radeon");
+    jx.summary = QStringLiteral("VIctory fork tuned for steady frame pacing on AMD Radeon.");
+    jx.note = QStringLiteral("Started here directly, so its own launcher's per-PC tuning (jaxe.ini) is not applied.");
+
+    RunnerSpec rv = fork(QStringLiteral("revictory"), QStringLiteral("ReVIctory"), QStringLiteral("ReTerryDavis/ReVIctory"),
+                         QStringLiteral("925ac0a32f6a05c31373a2843bc555f57afba4f7"), QStringLiteral("0b623e01353da200ac318d2001c59a02a404d908"));
+    rv.badge = QStringLiteral("AMD");
+    rv.recommendFor = RunnerSpec::Vendor::Amd;
+    rv.recommendWhy = QStringLiteral("ReVIctory targets AMD RDNA 4");
+    rv.summary = QStringLiteral("VIctory fork for AMD RDNA 4 (Radeon RX 9070 XT), aiming for a steady 30 fps, with FSR.");
+    rv.note = QStringLiteral("It publishes no releases, so it is built on this PC from the pinned commit (Rust and the Visual Studio C++ tools).");
+    list << fh << jx << rv; // the default first
 
     // KytyPS5: a PlayStation 5 translation layer, so the only runner here for PS5 games (and only for
     // them). `kyty_emulator --game <dir>`; its own window, closed to stop. Newer releases are in the
@@ -506,7 +524,7 @@ const char* defaultRunnerId()
 {
     // A player's stored choice always wins over this.
     curated();
-    return feedDefault().isEmpty() ? VictoryNvidia : feedDefault().constData();
+    return feedDefault().isEmpty() ? DefaultRunner : feedDefault().constData();
 }
 
 const RunnerSpec& forGame(const RunnerSpec* chosen, const Game& game)

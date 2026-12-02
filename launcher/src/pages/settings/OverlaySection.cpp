@@ -9,12 +9,12 @@
 QWidget* SettingsSections::overlay(Services& s)
 {
     const SettingsKit::Section sec = SettingsKit::makeSection(
-        QStringLiteral("Overlay"), QStringLiteral("VIctory-NVIDIA draws the overlay inside the game image, so it shows up in captures and costs no extra window."));
+        QStringLiteral("Overlay"), QStringLiteral("The emulator draws the overlay inside the game image, so it shows up in captures and costs no extra window."));
     sec.caps(QStringLiteral("Display"));
     auto* on = new Toggle;
     on->setChecked(s.settings.overlayDefault());
     QObject::connect(on, &Toggle::toggled, &s.settings, &AppSettings::setOverlayDefault);
-    sec.row(QStringLiteral("Frame rate overlay"), QStringLiteral("Shown at the top of the picture when a game starts. VIctory-NVIDIA's F1 menu turns it off in game."), on);
+    sec.row(QStringLiteral("Frame rate overlay"), QStringLiteral("Shown at the top of the picture when a game starts. The runner's F1 menu turns it off in game."), on);
     QObject::connect(&s.settings, &AppSettings::changed, sec.page, [&s, on](const QString& key) {
         if (key == QLatin1String(AppSettings::Key::OverlayDefault))
             on->setChecked(s.settings.overlayDefault());

@@ -87,7 +87,7 @@ void TestQuickStart::initTestCase()
     QVERIFY(feed.open(QIODevice::WriteOnly));
     feed.write(QJsonDocument(QJsonObject{
         {QStringLiteral("xsemu"), QJsonObject{{QStringLiteral("protocol"), true}, {QStringLiteral("default"), true}, {QStringLiteral("name"), QStringLiteral("XSEmu Core (legacy)")}}},
-        {QStringLiteral("victory-nvidia"), pin(QString::fromLatin1(QCryptographicHash::hash(payload, QCryptographicHash::Sha256).toHex()))},
+        {QStringLiteral("foxhound"), pin(QString::fromLatin1(QCryptographicHash::hash(payload, QCryptographicHash::Sha256).toHex()))},
         {QStringLiteral("fake-no-precache"), pin(QString(64, QLatin1Char('0')))},
         {QStringLiteral("fake-port"), pin({})},
         {QStringLiteral("fake-release"), QJsonObject{{QStringLiteral("tag"), QStringLiteral("v-fixture")},
@@ -105,7 +105,7 @@ void TestQuickStart::initTestCase()
 void TestQuickStart::installOnlyAfterConfirmationAndSaveOnlyToChosenGame()
 {
     using State = RunnerManager::State;
-    const QString nvidia = QStringLiteral("victory-nvidia");
+    const QString nvidia = QStringLiteral("foxhound");
     const QString percy = QStringLiteral("fake-no-precache");
     const QString other = QStringLiteral("fake-port-b");
     const QString global = QStringLiteral("fake-release");
@@ -123,7 +123,7 @@ void TestQuickStart::installOnlyAfterConfirmationAndSaveOnlyToChosenGame()
     QVERIFY(runner(page, QStringLiteral("xsemu"))->isChecked());
     QTRY_VERIFY(runner(page, nvidia)->isChecked());
     const auto badges = runner(page, nvidia)->parentWidget()->findChildren<Badge*>();
-    for (const QString& text : {QStringLiteral("Recommended for your GPU"), QStringLiteral("NVIDIA RTX"),
+    for (const QString& text : {QStringLiteral("Recommended for your GPU"), QStringLiteral("NVIDIA · AMD"),
                                QStringLiteral("Precaching supported · victory.exe warm"), QStringLiteral("Not installed")}) {
         QVERIFY2(std::any_of(badges.begin(), badges.end(), [&](Badge* badge) { return badge->isVisible() && badge->text() == text; }),
                  qPrintable(text));

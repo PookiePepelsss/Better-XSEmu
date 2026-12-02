@@ -78,7 +78,7 @@ void TestSavesPage::savesPageTransfersAndRestoresASlot()
     for (const auto& target : SaveTransfer::targets(s.settings, s.runners.specs())) {
         if (target.runner == QLatin1String("xsemu"))
             core = target;
-        else if (target.runner == QLatin1String("victory-nvidia"))
+        else if (target.runner == QLatin1String("foxhound"))
             victory = target;
     }
     QVERIFY(core.format && victory.format);
@@ -105,7 +105,7 @@ void TestSavesPage::savesPageTransfersAndRestoresASlot()
     QVERIFY2(copied, qPrintable(error));
     QCOMPARE(copied->blobs, incoming.blobs);
 
-    QVERIFY2(clickInView(&w, QStringLiteral("restoreSave-victory-nvidia")), "the backup the transfer made has a Restore button to click");
+    QVERIFY2(clickInView(&w, QStringLiteral("restoreSave-foxhound")), "the backup the transfer made has a Restore button to click");
     QCOMPARE(progress->state(), ProgressBlock::State::Running);
     QTRY_COMPARE(progress->state(), ProgressBlock::State::Finished);
     const auto restored = SaveStore::read(victory.root, *victory.format, slot, &error);

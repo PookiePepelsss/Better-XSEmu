@@ -211,9 +211,9 @@ QString forbiddenReason(const KeySpec& spec, const QVariant& v)
     if (!spec.unavailable.isEmpty())
         return spec.unavailable;
     if (spec.key == QLatin1String("offline") && !v.toBool())
-        return QStringLiteral("VIctory-NVIDIA runs games offline. Online play isn't available.");
+        return QStringLiteral("The emulator runs games offline. Online play isn't available.");
     if (spec.key == QLatin1String("store") && v.toString() != QLatin1String("offline-error"))
-        return QStringLiteral("Games always get the store's offline error. VIctory-NVIDIA never reports a licence it doesn't have.");
+        return QStringLiteral("Games always get the store's offline error. The emulator never reports a licence it doesn't have.");
     return {};
 }
 

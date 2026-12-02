@@ -51,8 +51,8 @@ private slots:
                 ++usable;
         }
         // the legacy Core keeps the XCL layout; the bundled XSEmu Core is a VIctory-lineage profile
-        QCOMPARE(usable, 3); // the legacy stand-in, VIctory-NVIDIA and fake-source
-        QCOMPARE(targets.size(), Runners::curated().size());
+        QCOMPARE(usable, 5); // the legacy stand-in, the three VIctory forks and fake-source
+        QCOMPARE(targets.size(), Runners::curated().size() - 1); // all but KytyPS5: PS5 saves are not read here
         QVERIFY(!QDir(temp.filePath(QStringLiteral("runners"))).exists());
     }
 
@@ -127,7 +127,7 @@ private slots:
         QTemporaryDir temp;
         QVERIFY(temp.isValid());
         const SaveTransfer::Target core{QStringLiteral("xsemu"), temp.filePath(QStringLiteral("core")), SaveStore::Format::Core};
-        const SaveTransfer::Target victory{QStringLiteral("victory-nvidia"), temp.filePath(QStringLiteral("victory")), SaveStore::Format::Victory};
+        const SaveTransfer::Target victory{QStringLiteral("foxhound"), temp.filePath(QStringLiteral("victory")), SaveStore::Format::Victory};
         const QString data = temp.filePath(QStringLiteral("app"));
         const auto original = slot("old Core data");
         const auto incoming = slot("new VIctory data");

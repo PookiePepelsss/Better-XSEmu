@@ -524,8 +524,8 @@ void WarmupPage::refresh()
         const bool paused = m_s.emulator.state() == EmulatorController::State::Paused;
         const qint64 held = m_s.emulator.stats().heldBytes;
         m_bannerTitle->setText(QStringLiteral("Warm-up waits for %1").arg(playing.title()));
-        const QString holds = held > 0 ? QStringLiteral("The %1 game still holds %2, and VIctory-NVIDIA runs one process at a time.").arg(paused ? QStringLiteral("paused") : QStringLiteral("running"), Format::gigabytes(held))
-                                       : QStringLiteral("VIctory-NVIDIA runs one process at a time.");
+        const QString holds = held > 0 ? QStringLiteral("The %1 game still holds %2, and the emulator runs one process at a time.").arg(paused ? QStringLiteral("paused") : QStringLiteral("running"), Format::gigabytes(held))
+                                       : QStringLiteral("The emulator runs one process at a time.");
         m_bannerText->setText(holds + (pickedName.isEmpty() ? QStringLiteral(" Stop the game to warm up.") : QStringLiteral(" Stop the game to warm up %1.").arg(pickedName)));
     } else if (bannerShown) {
         m_bannerTitle->setText(unsupported ? QStringLiteral("Precaching unsupported") : QStringLiteral("Warm-up can't start"));
@@ -646,7 +646,7 @@ void WarmupPage::refresh()
             m_dismiss->show();
         };
         // what the pass kept, and what Continue would build from it
-        const QString keeps = QStringLiteral("VIctory-NVIDIA keeps every pipeline it built. ");
+        const QString keeps = QStringLiteral("The emulator keeps every pipeline it built. ");
         const QString then = resume ? (leftCount.isEmpty() ? QStringLiteral("Continue goes on from where this pass stopped.")
                                                            : QStringLiteral("Continue builds only the %1 that are left.").arg(leftCount))
                                     : (leftCount.isEmpty() ? QStringLiteral("Nothing is built twice.")
@@ -714,7 +714,7 @@ void WarmupPage::refresh()
             m_block->setFraction(fraction);
             m_block->setColumns({});
             const QString why = m_s.warmup.errorMessage().isEmpty() ? QString() : QStringLiteral(" ") + sentence(m_s.warmup.errorMessage());
-            const QString code = QStringLiteral("VIctory-NVIDIA exited with code %1.").arg(Format::exitCode(run.exitCode));
+            const QString code = QStringLiteral("The emulator exited with code %1.").arg(Format::exitCode(run.exitCode));
             // a refusal before the pass started built nothing, so only the code and the reason are worth saying
             m_block->setNote(built > 0 ? code + QLatin1Char(' ') + keeps + then + why : code + why);
             unfinished();
@@ -784,7 +784,7 @@ void WarmupPage::refresh()
             note += QStringLiteral(", about %1 on this PC").arg(Format::duration(qint64(cache.pipelines / (built / took) + 0.5)));
         note += QStringLiteral(". ");
     } else {
-        note = QStringLiteral("VIctory-NVIDIA records each pipeline a game builds; play a game once and a warm-up builds them all ahead of time. ");
+        note = QStringLiteral("The emulator records each pipeline a game builds; play a game once and a warm-up builds them all ahead of time. ");
     }
     QStringList others;
     for (const Game& g : m_s.library.games()) {
@@ -838,7 +838,7 @@ void WarmupPage::refreshRunner(const RunnerSpec& spec, const Game& picked, bool 
             {QStringLiteral("Free RAM"), freeRam},
         });
         const bool gentle = pr.step > 0 && pr.step <= spec.precache.size() && spec.precache.at(pr.step - 1).cancel == RunnerSpec::PrecacheCancel::CloseStdin;
-        m_block->setNote(!m_s.warmup.cancelRequested() ? QStringLiteral("%1 runs in the background with no console window. VIctory-NVIDIA reads its progress; its output goes to the logs folder.").arg(spec.name)
+        m_block->setNote(!m_s.warmup.cancelRequested() ? QStringLiteral("%1 runs in the background with no console window. The emulator reads its progress; its output goes to the logs folder.").arg(spec.name)
                          : gentle                      ? QStringLiteral("%1 finishes the pipelines in flight, then stops.").arg(spec.name)
                                                        : QStringLiteral("Stopping %1.").arg(spec.name));
         m_cancel->setText(m_s.warmup.cancelRequested() ? QStringLiteral("Cancelling…") : QStringLiteral("Cancel"));

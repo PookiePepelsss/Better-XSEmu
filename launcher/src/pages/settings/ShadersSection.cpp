@@ -49,15 +49,15 @@ bool isShaderCacheFolder(const QDir& dir)
 QWidget* SettingsSections::shaders(Services& s)
 {
     const SettingsKit::Section sec = SettingsKit::makeSection(
-        QStringLiteral("Shaders"), QStringLiteral("VIctory-NVIDIA translates console shaders to DXIL and keeps the result, so each one compiles once."));
+        QStringLiteral("Shaders"), QStringLiteral("The emulator translates console shaders to DXIL and keeps the result, so each one compiles once."));
     sec.caps(QStringLiteral("Warm-up"));
     auto* onChange = new Toggle;
     sec.row(QStringLiteral("Warm up when the translator changes"),
-            QStringLiteral("Runs the blocking warm-up before launch after an VIctory-NVIDIA update. Skipped when nothing changed."), onChange)
-        ->setUnavailable(QStringLiteral("VIctory-NVIDIA doesn't report its translator version to the launcher yet."));
+            QStringLiteral("Runs the blocking warm-up before launch after an the emulator update. Skipped when nothing changed."), onChange)
+        ->setUnavailable(QStringLiteral("The emulator doesn't report its translator version to the launcher yet."));
     sec.row(QStringLiteral("RAM floor"), QStringLiteral("Compiles wait while less than this is free, in the warm-up and in games."),
             SettingsKit::status(QStringLiteral("1 GB free"), Theme::Role::Text));
-    sec.add(new InfoNote(QStringLiteral("VIctory-NVIDIA uses as much memory as it needs. Each compile starts when its estimated peak fits in free RAM minus the 1 GB floor, and waits in a queue until memory frees otherwise. There is no fixed limit on giant compiles.")), 12);
+    sec.add(new InfoNote(QStringLiteral("The emulator uses as much memory as it needs. Each compile starts when its estimated peak fits in free RAM minus the 1 GB floor, and waits in a queue until memory frees otherwise. There is no fixed limit on giant compiles.")), 12);
 
     sec.caps(QStringLiteral("Cache"));
     auto* pathRow = new QWidget;
@@ -121,7 +121,7 @@ QWidget* SettingsSections::shaders(Services& s)
         if (dir.isEmpty())
             return;
         if (!isShaderCacheFolder(QDir(dir))) {
-            pathNote->setText(QStringLiteral("Pick an empty folder or an existing VIctory-NVIDIA shader cache."));
+            pathNote->setText(QStringLiteral("Pick an empty folder or an existing the emulator shader cache."));
             pathNote->show();
             return;
         }
@@ -181,7 +181,7 @@ QWidget* SettingsSections::shaders(Services& s)
                         return;
                     }
                     if (!cleared.kept.isEmpty()) {
-                        driver->setText(QStringLiteral("Cleared. These aren't XSEmu VIctory-NVIDIA's, so they were kept: %1.").arg(cleared.kept.join(QStringLiteral(", "))));
+                        driver->setText(QStringLiteral("Cleared. These aren't XSEmu the emulator's, so they were kept: %1.").arg(cleared.kept.join(QStringLiteral(", "))));
                         driver->setRole(Theme::Role::Text2);
                         confirm->hide();
                         cancel->setText(QStringLiteral("Close"));

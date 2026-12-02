@@ -10,6 +10,7 @@
 #include "NativeWindow.h"
 #include "RunnerManager.h"
 
+#include <algorithm>
 #include <QCoreApplication>
 #include <QDateTime>
 #include <QDir>
@@ -307,29 +308,30 @@ bool EmulatorController::startRunner(const RunnerSpec& spec, const Game& game, Q
     m_windowReady = spec.windowReadyLine.isEmpty();
     m_killTimer.setInterval(spec.stopGraceMs);
     setState(State::Booting);
-    QStringList args = spec.runArguments(tokens, choices, overrides);
-    // VIctory-NVIDIA reads keyboard and mouse from its own switch, not the xcl.toml the legacy core
-    // reads: the launcher's choice (this game's, else the Input page's, on by default) goes as one, or
-    // changing it in the launcher did nothing.
-    if (spec.id == QLatin1String(Runners::VictoryNvidia)) {
+    const QStringList args = spec.runArguments(tokens, choices, overrides);
+    // A VIctory fork (it names VICTORY_CACHE_DIR) reads the launcher's choices as VICTORY_* variables:
+    // keyboard and mouse (this game's, else the Input page's, on by default), and the rest only when
+    // they ask for something, so the fork's own saved choice stands otherwise.
+    const bool victory = std::any_of(spec.environment.cbegin(), spec.environment.cend(),
+                                     [](const QPair<QString, QString>& e) { return e.first == QLatin1String("VICTORY_CACHE_DIR"); });
+    if (victory) {
+        QProcessEnvironment env = p->processEnvironment();
         QVariant kbm = overrides.value(QStringLiteral("keyboard_mouse"));
         if (!kbm.isValid())
             kbm = LaunchConfig::typed(QStringLiteral("keyboard_mouse"), m_settings.xclDefault(QStringLiteral("keyboard_mouse")));
-        const bool on = kbm.isValid() ? kbm.toBool() : true;
-        args << QStringLiteral("--set") << (on ? QStringLiteral("VICTORY_MNK=1") : QStringLiteral("VICTORY_MNK=0"));
-        // Start in, Scaling and the overlay reach Nova as its own switches. Each goes only when it asks
-        // for something, so Nova's F1 menu keeps its saved choice otherwise (`--set` wins over it).
+        env.insert(QStringLiteral("VICTORY_MNK"), !kbm.isValid() || kbm.toBool() ? QStringLiteral("1") : QStringLiteral("0"));
         const QVariant startIn = overrides.value(QStringLiteral("startIn"));
         const bool fullscreen = startIn.isValid() ? startIn.toString() == QLatin1String("fullscreen") : m_settings.startFullscreen();
         const bool stretch = m_settings.xclDefault(QStringLiteral("nova_scaling")).toString() == QLatin1String("stretch");
         if (fullscreen)
-            args << QStringLiteral("--set") << (stretch ? QStringLiteral("VICTORY_FULLSCREEN=stretch") : QStringLiteral("VICTORY_FULLSCREEN=1"));
+            env.insert(QStringLiteral("VICTORY_FULLSCREEN"), stretch ? QStringLiteral("stretch") : QStringLiteral("1"));
         if (overrides.value(QStringLiteral("overlay"), m_settings.overlayDefault()).toBool())
-            args << QStringLiteral("--set") << QStringLiteral("VICTORY_FPS_LINE=1");
-        // the Graphics page's D3D12 adapter, when it names a card: Nova picks the first whose name holds it
+            env.insert(QStringLiteral("VICTORY_FPS_LINE"), QStringLiteral("1"));
+        // the Graphics page's D3D12 adapter, when it names a card: the fork picks the first whose name holds it
         const QString adapter = m_settings.xclDefault(QStringLiteral("d3d12_adapter")).toString().trimmed();
         if (!adapter.isEmpty() && adapter != QLatin1String("auto") && adapter != QLatin1String("warp"))
-            args << QStringLiteral("--set") << QStringLiteral("VICTORY_ADAPTER=%1").arg(adapter);
+            env.insert(QStringLiteral("VICTORY_ADAPTER"), adapter);
+        p->setProcessEnvironment(env);
     }
     p->startTree(program, args);
     m_windowTimer.start();
@@ -524,7 +526,7 @@ void EmulatorController::onFinished(int exitCode, int exitStatus)
         info.message = !error.isEmpty() ? error : (code == 0 ? QString() : m_recentOutput.mid(qMax(0, int(m_recentOutput.size()) - 3)).join(QLatin1Char('\n')));
     } else if (exitCode == -1 && exitStatus == static_cast<int>(QProcess::CrashExit) && m_process && m_process->error() == QProcess::FailedToStart) {
         info.kind = ExitInfo::Kind::Error;
-        info.message = QStringLiteral("VIctory-NVIDIA could not be started: %1").arg(m_process->errorString());
+        info.message = QStringLiteral("The emulator could not be started: %1").arg(m_process->errorString());
     } else {
         info.kind = ExitInfo::Kind::Crash;
     }

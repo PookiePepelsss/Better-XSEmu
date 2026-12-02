@@ -91,7 +91,7 @@ QString WarmupController::checkStart(const Game& forGame) const
 {
     const RunnerSpec& spec = runnerFor(forGame);
     if (spec.speaksCoreProtocol() && !m_settings.xsemuWarmup())
-        return QStringLiteral("The VIctory-NVIDIA warm-up is turned off in this build.");
+        return QStringLiteral("The emulator warm-up is turned off in this build.");
     if (!m_gate.isFree())
         return m_gate.blockedReason(ProcessGate::Action::StartWarmup);
     if (const ProcessGate::External other = m_gate.external(); other.busy())
@@ -99,7 +99,9 @@ QString WarmupController::checkStart(const Game& forGame) const
     if (!spec.speaksCoreProtocol()) {
         // a program of its own: the pre-cache is its own steps, and nothing runs if it has none
         if (!m_runners || !m_runners->isRunnable(spec.id))
-            return QStringLiteral("%1 is not installed. Install it on the Runners page, or set this game to run with VIctory-NVIDIA.").arg(spec.name);
+            return spec.id == QLatin1String(Runners::defaultRunnerId())
+                ? QStringLiteral("%1 is not installed. Install it on the Runners page.").arg(spec.name)
+                : QStringLiteral("%1 is not installed. Install it on the Runners page, or set this game to run with %2.").arg(spec.name, Runners::defaultSpec().name);
         // a program that ships with the launcher is installed by nothing: say where it should be
         if (spec.isBundled()) {
             if (const QString program = m_runners->status(spec.id).executable; !QFileInfo::exists(program))
@@ -162,7 +164,7 @@ bool WarmupController::start(bool full, const Game& forGame, QString* error)
     connect(p, &QProcess::finished, this, [this](int code, QProcess::ExitStatus s) { onFinished(code, static_cast<int>(s)); });
     connect(p, &QProcess::errorOccurred, this, [this, p](QProcess::ProcessError e) {
         if (e == QProcess::FailedToStart) {
-            m_error = QStringLiteral("VIctory-NVIDIA could not be started: %1").arg(p->errorString());
+            m_error = QStringLiteral("The emulator could not be started: %1").arg(p->errorString());
             onFinished(-1, static_cast<int>(QProcess::CrashExit));
         }
     });
@@ -291,7 +293,7 @@ WarmupRun WarmupController::classify(int exitCode, bool crashed, const std::opti
     r.result = WarmupRun::Result::Failed;
     r.message = error;
     if (r.message.isEmpty())
-        r.message = crashed ? QStringLiteral("VIctory-NVIDIA stopped unexpectedly.") : QStringLiteral("VIctory-NVIDIA ended with exit code %1.").arg(exitCode);
+        r.message = crashed ? QStringLiteral("The emulator stopped unexpectedly.") : QStringLiteral("The emulator ended with exit code %1.").arg(exitCode);
     return r;
 }
 

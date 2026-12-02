@@ -203,7 +203,7 @@ void seedRunner(const QString& id, const QString& version, qint64 agoS, const QS
 
 void seedRunners()
 {
-    seedRunner(QStringLiteral("victory-nvidia"), Runners::find(QStringLiteral("victory-nvidia"))->pinnedVersion(), 5 * 3600);
+    seedRunner(QStringLiteral("foxhound"), Runners::find(QStringLiteral("foxhound"))->pinnedVersion(), 5 * 3600);
 }
 
 // A user-added runner as the Runners page keeps it after the Add custom runner flow: its settings
@@ -274,7 +274,7 @@ void seedLog(const Game& game, qint64 agoS)
     QFile log(file);
     if (!log.open(QIODevice::WriteOnly | QIODevice::Text))
         return;
-    QByteArray text = QStringLiteral("[boot] %1 on VIctory-NVIDIA, lockhart, 8 GB title memory\n").arg(game.title()).toUtf8();
+    QByteArray text = QStringLiteral("[boot] %1 on the emulator, lockhart, 8 GB title memory\n").arg(game.title()).toUtf8();
     for (int i = 0; text.size() < 420 * 1024; ++i)
         text += QByteArrayLiteral("[gpu] frame ") + QByteArray::number(i) + QByteArrayLiteral(" presented, 16.6 ms, 0 compiles waiting\n");
     log.write(text);
@@ -665,7 +665,7 @@ bool DevLever::prepare(const Options& o, QString* error)
         qputenv("XSEMU_GPU", "10de:NVIDIA GPU (sample)");
     QFile feed(root(QStringLiteral("runner-feed.json")));
     if (feed.open(QIODevice::WriteOnly))
-        feed.write(R"({"victory-nvidia": {"keep": true}})");
+        feed.write(R"({"foxhound": {"keep": true}})");
     feed.close();
     qputenv("XSEMU_RUNNER_FEED", feed.fileName().toUtf8());
     seedRunners();
@@ -730,7 +730,7 @@ void DevLever::apply(const Options& o, Services& s, MainWindow& w)
         w.libraryPage()->searchBox()->setText(QStringLiteral("racing"));
     else if (st == QLatin1String("library-runner-own-window") || st == QLatin1String("library-runner-floating-bar")) {
         // a third-party runner in its own window (it is never embedded): the library banner and the floating bar
-        s.settings.setGameOverride(coast.titleId(), QStringLiteral("runner"), QStringLiteral("victory-nvidia"));
+        s.settings.setGameOverride(coast.titleId(), QStringLiteral("runner"), QStringLiteral("foxhound"));
         s.emulator.simulateForScreenshot(EmulatorController::State::Running, coast, {});
     } else if (st == QLatin1String("library-paused") || st == QLatin1String("library-stop-first"))
         s.emulator.simulateForScreenshot(EmulatorController::State::Paused, coast, pausedStats());
@@ -740,7 +740,7 @@ void DevLever::apply(const Options& o, Services& s, MainWindow& w)
         w.showGameDetails(signal);
     else if (st == QLatin1String("details-runs-with-victory")) {
         // the fork's own switch for this game: a 60 fps cap
-        s.settings.setGameOverride(coast.titleId(), QStringLiteral("runner"), QStringLiteral("victory-nvidia"));
+        s.settings.setGameOverride(coast.titleId(), QStringLiteral("runner"), QStringLiteral("foxhound"));
         s.settings.setGameOverride(coast.titleId(), QStringLiteral("fps"), QStringLiteral("16667"));
         w.showGameDetails(coast);
     } else if (st == QLatin1String("details-runs-with-picker"))
@@ -765,14 +765,14 @@ void DevLever::apply(const Options& o, Services& s, MainWindow& w)
             s.settings.setGameOverride(coast.titleId(), QStringLiteral("display_mode"), QStringLiteral("1920x1080"));
             s.settings.setGameOverride(coast.titleId(), QStringLiteral("raytracing"), QStringLiteral("tier1_1"));
             s.settings.setGameOverride(coast.titleId(), QStringLiteral("overlay"), true);
-            s.settings.setGameOverride(coast.titleId(), QStringLiteral("runner"), QStringLiteral("victory-nvidia"));
+            s.settings.setGameOverride(coast.titleId(), QStringLiteral("runner"), QStringLiteral("foxhound"));
         }
         w.showGameDetails(coast);
     }
     else if (st.startsWith(QLatin1String("warmup"))) {
         w.showPage(Page::Warmup);
         if (st == QLatin1String("warmup-runner"))
-            s.settings.setGameOverride(signal.titleId(), QStringLiteral("runner"), QStringLiteral("victory-nvidia"));
+            s.settings.setGameOverride(signal.titleId(), QStringLiteral("runner"), QStringLiteral("foxhound"));
         if (st == QLatin1String("warmup-custom-runner")) {
             // a user-added VIctory fork, installed: its pre-cache steps come from the source-build spec
             const QJsonObject source{{QStringLiteral("commit"), QStringLiteral("64bd58f5fb794216894bc0e33e03a3a64d19c347")},
@@ -918,7 +918,7 @@ void DevLever::apply(const Options& o, Services& s, MainWindow& w)
             release.launcher.version = QStringLiteral("0.1.0-pre.2");
             release.core.version = QStringLiteral("0.1.0-pre.2");
             shown.release = release;
-            shown.message = QStringLiteral("XSEmu Launcher 0.1.0-pre.2 and VIctory-NVIDIA 0.1.0-pre.2 are available.");
+            shown.message = QStringLiteral("XSEmu Launcher 0.1.0-pre.2 and the emulator 0.1.0-pre.2 are available.");
             s.updates.simulateForScreenshot(shown);
             w.settingsPage()->showSection(SettingsPage::Section::Updates);
         }
@@ -962,7 +962,7 @@ void DevLever::apply(const Options& o, Services& s, MainWindow& w)
                 SaveTransfer::install(target, seed(QStringLiteral("SARC0015"), QStringLiteral("Manual save"), 512 * 1024), Paths::launcherDataDir(), {}, &error);
             } else if (!customId.isEmpty() && target.runner == customId) {
                 SaveStore::write(target.root, *target.format, seed(QStringLiteral("SARC0042"), QStringLiteral("Custom runner save"), 300 * 1024), &error);
-            } else if (target.runner == QLatin1String("victory-nvidia")) {
+            } else if (target.runner == QLatin1String("foxhound")) {
                 SaveStore::write(target.root, *target.format, seed(QStringLiteral("SARC0000"), QStringLiteral("Autosave"), 384 * 1024), &error);
             }
         }
@@ -1012,7 +1012,7 @@ void DevLever::apply(const Options& o, Services& s, MainWindow& w)
                 }
             });
         }
-        const QString xtx = QStringLiteral("victory-nvidia");
+        const QString xtx = QStringLiteral("foxhound");
         if (st == QLatin1String("runners-building")) {
             RunnerManager::Status b;
             b.state = RunnerManager::State::Installing;
@@ -1038,28 +1038,28 @@ void DevLever::apply(const Options& o, Services& s, MainWindow& w)
             verified.kind = RunnerUpdate::Kind::Release;
             verified.tag = QStringLiteral("v2026.12.01.01");
             verified.assetName = QStringLiteral("victory.exe");
-            verified.assetUrl = QStringLiteral("https://github.com/trustno1-coder/VIctory-NVIDIA/releases/download/v2026.12.01.01/victory.exe");
+            verified.assetUrl = QStringLiteral("https://github.com/readmet3xt-lab/foxhound/releases/download/v2026.12.01.01/victory.exe");
             verified.sha256 = QStringLiteral("b7d1f0a4c9e2775d3f6b8a0c1d2e3f405162738495a6b7c8d9e0f1a2b3c4d5e6");
             verified.publishedAt = QDateTime::currentDateTime().addDays(-3);
             QHash<QString, RunnerUpdate::Entry> found;
-            found.insert(QStringLiteral("victory-nvidia"), verified);
+            found.insert(QStringLiteral("foxhound"), verified);
             s.runners.updates().simulateForScreenshot(found, QDateTime::currentDateTime().addSecs(-7 * 60));
         } else if (st == QLatin1String("runners-versions")) {
             // an installed copy with a kept one, and the repository's recent releases: the version picker
-            seedRunner(QStringLiteral("victory-nvidia"), Runners::find(QStringLiteral("victory-nvidia"))->pinnedVersion(), 26 * 3600, QStringLiteral("v2026.11.29.04"));
+            seedRunner(QStringLiteral("foxhound"), Runners::find(QStringLiteral("foxhound"))->pinnedVersion(), 26 * 3600, QStringLiteral("v2026.11.29.04"));
             const auto release = [](const QString& tag, int daysAgo, const QString& digest, bool prerelease = false) {
                 RunnerUpdate::Entry e;
                 e.kind = RunnerUpdate::Kind::Release;
                 e.tag = tag;
                 e.assetName = QStringLiteral("victory.exe");
-                e.assetUrl = QStringLiteral("https://github.com/trustno1-coder/VIctory-NVIDIA/releases/download/%1/%2").arg(tag, e.assetName);
+                e.assetUrl = QStringLiteral("https://github.com/readmet3xt-lab/foxhound/releases/download/%1/%2").arg(tag, e.assetName);
                 e.sha256 = digest;
                 e.prerelease = prerelease;
                 e.publishedAt = QDateTime::currentDateTime().addDays(-daysAgo);
                 return e;
             };
             QHash<QString, QList<RunnerUpdate::Entry>> lists;
-            lists.insert(QStringLiteral("victory-nvidia"),
+            lists.insert(QStringLiteral("foxhound"),
                          {release(QStringLiteral("v2026.12.01.01"), 2, QString(64, QLatin1Char('4'))),
                           release(QStringLiteral("v2026.11.29.05"), 4, QString(64, QLatin1Char('2'))),
                           release(QStringLiteral("v2026.11.29.04"), 4, QString(64, QLatin1Char('2'))),
@@ -1067,7 +1067,7 @@ void DevLever::apply(const Options& o, Services& s, MainWindow& w)
             s.runners.updates().simulateForScreenshot({}, QDateTime::currentDateTime().addSecs(-7 * 60), {}, lists);
         } else if (st == QLatin1String("runners-rollback")) {
             // a copy that went back to the pinned release: the one it kept is one click away
-            seedRunner(QStringLiteral("victory-nvidia"), Runners::find(QStringLiteral("victory-nvidia"))->pinnedVersion(), 3 * 3600,
+            seedRunner(QStringLiteral("foxhound"), Runners::find(QStringLiteral("foxhound"))->pinnedVersion(), 3 * 3600,
                        QStringLiteral("v2026.11.29.04"));
         }
     } else if (st == QLatin1String("first-launch-network"))
@@ -1099,7 +1099,7 @@ void DevLever::apply(const Options& o, Services& s, MainWindow& w)
     if (st == QLatin1String("warmup-runner-picker"))
         QTimer::singleShot(0, &w, [&w, &s] {
             const RunnerManager::Status missing{RunnerManager::State::NotInstalled};
-            for (const char* id : {"victory-nvidia"})
+            for (const char* id : {"foxhound"})
                 s.runners.simulateForScreenshot(QString::fromLatin1(id), missing);
             if (auto* picker = w.findChild<RunsWithSelector*>(QStringLiteral("warmupRunner")))
                 picker->openPicker();
@@ -1135,9 +1135,9 @@ void DevLever::apply(const Options& o, Services& s, MainWindow& w)
     if (st == QLatin1String("details-artwork-match"))
         QTimer::singleShot(0, &w, [&w] { w.gameDetailsPage()->findChild<ArtworkCard*>()->chooseMatch(); });
     if (st == QLatin1String("runners-versions"))
-        QTimer::singleShot(0, &w, [&w, &s] { RunnerUi::openVersionPicker(&w, s, QStringLiteral("victory-nvidia")); });
+        QTimer::singleShot(0, &w, [&w, &s] { RunnerUi::openVersionPicker(&w, s, QStringLiteral("foxhound")); });
     if (st == QLatin1String("runners-install-confirm"))
-        QTimer::singleShot(0, &w, [&w, &s] { RunnerUi::confirmInstall(&w, s, QStringLiteral("victory-nvidia")); });
+        QTimer::singleShot(0, &w, [&w, &s] { RunnerUi::confirmInstall(&w, s, QStringLiteral("foxhound")); });
     if (st == QLatin1String("runners-custom-remove-confirm"))
         QTimer::singleShot(0, &w, [&w, &s] {
             for (const RunnerSpec* r : s.runners.specs()) {
@@ -1168,7 +1168,7 @@ void DevLever::apply(const Options& o, Services& s, MainWindow& w)
     if (st == QLatin1String("runners-change-location")) {
         // an installed runner moving to another drive with little room left on it (the free space is invented)
         DiskSpace::setFreeBytesFunction([](const QString&) { return 14LL * 1024 * 1024 * 1024; });
-        QTimer::singleShot(0, &w, [&w, &s] { RunnerUi::changeLocation(&w, s, QStringLiteral("victory-nvidia"), root(QStringLiteral("Games/Runners"))); });
+        QTimer::singleShot(0, &w, [&w, &s] { RunnerUi::changeLocation(&w, s, QStringLiteral("foxhound"), root(QStringLiteral("Games/Runners"))); });
     }
     if (st == QLatin1String("runners-rollback")) {
         // the kept copy's card in the middle of the page, with the cards around it
@@ -1223,8 +1223,8 @@ void DevLever::apply(const Options& o, Services& s, MainWindow& w)
                                                      {QStringLiteral("mouse_sensitivity"), 9},
                                                      {QStringLiteral("startIn"), QStringLiteral("fullscreen")},
                                                      {QStringLiteral("fsr_sharpness"), 0.4}}},
-            {QStringLiteral("runner"), QJsonObject{{QStringLiteral("id"), QStringLiteral("victory-nvidia")},
-                                                   {QStringLiteral("version"), Runners::find(QStringLiteral("victory-nvidia"))->pinnedVersion()}}},
+            {QStringLiteral("runner"), QJsonObject{{QStringLiteral("id"), QStringLiteral("foxhound")},
+                                                   {QStringLiteral("version"), Runners::find(QStringLiteral("foxhound"))->pinnedVersion()}}},
         }).toJson(QJsonDocument::Compact);
         const QString code = QLatin1String(SettingsProfile::kCodePrefix)
                              + QString::fromLatin1(qCompress(shared).toBase64(QByteArray::Base64UrlEncoding | QByteArray::OmitTrailingEquals));
@@ -1261,7 +1261,7 @@ void DevLever::apply(const Options& o, Services& s, MainWindow& w)
             if (st == QLatin1String("error-crash")) {
                 info.kind = EmulatorController::ExitInfo::Kind::Crash;
                 info.exitCode = int(0xC0000005u);
-                info.message = QStringLiteral("VIctory-NVIDIA stopped with an access violation while the game was loading.");
+                info.message = QStringLiteral("The emulator stopped with an access violation while the game was loading.");
             } else {
                 info.kind = EmulatorController::ExitInfo::Kind::DeviceRemoved;
                 info.exitCode = int(0x887A0006u);

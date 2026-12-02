@@ -29,7 +29,7 @@ QComboBox* xclDropdown(Services& s, const QString& key, const QList<QPair<QStrin
 QWidget* SettingsSections::graphics(Services& s)
 {
     const SettingsKit::Section sec = SettingsKit::makeSection(
-        QStringLiteral("Graphics"), QStringLiteral("How the launcher looks and how the game image reaches the screen. VIctory-NVIDIA renders with Direct3D 12."));
+        QStringLiteral("Graphics"), QStringLiteral("How the launcher looks and how the game image reaches the screen. The emulator renders with Direct3D 12."));
     sec.caps(QStringLiteral("Launcher"));
     auto* theme = new SegmentedControl({QStringLiteral("System"), QStringLiteral("Light"), QStringLiteral("Dark")});
     theme->setCurrentIndex(int(s.settings.theme()));
@@ -63,7 +63,7 @@ QWidget* SettingsSections::graphics(Services& s)
     if (storedAdapter.isValid() && std::none_of(adapters.cbegin(), adapters.cend(), [&](const auto& a) { return a.second == storedAdapter; }))
         adapters.append({storedAdapter.toString(), storedAdapter});
     auto* adapter = xclDropdown(s, QStringLiteral("d3d12_adapter"), adapters, sec.page, 260);
-    sec.row(QStringLiteral("D3D12 adapter"), QStringLiteral("The GPU VIctory-NVIDIA renders on."), adapter);
+    sec.row(QStringLiteral("D3D12 adapter"), QStringLiteral("The GPU the emulator renders on."), adapter);
     // the hardware is read in the background when the launcher starts; fill it in when it lands
     const auto showHardware = [&s, gpu, gpuRow, adapter] {
         const HardwareInfo& hw = s.hardware.info();

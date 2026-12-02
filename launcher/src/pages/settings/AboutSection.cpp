@@ -106,7 +106,7 @@ QWidget* SettingsSections::about(Services& s)
             lines << QStringLiteral("Version not asked yet: the emulator is busy.");
         else
             lines << (answer.version.isEmpty() ? QStringLiteral("No version reported.") : answer.version)
-                  << (answer.capable ? QStringLiteral("Ready for the launcher.") : QStringLiteral("This VIctory-NVIDIA build is too old for the launcher: Play and Warm-up stay off."));
+                  << (answer.capable ? QStringLiteral("Ready for the launcher.") : QStringLiteral("This emulator build is too old for the launcher: Play and Warm-up stay off."));
         if (other.busy())
             lines << other.reason();
         if (AppSettings::emulatorPathFromEnvironment())

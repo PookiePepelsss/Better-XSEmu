@@ -799,6 +799,7 @@ void RunnersPage::reorder()
     m_installedCount->setText(QString::number(here.size()));
     m_availableCount->setText(QString::number(available.size()));
     m_list->addWidget(m_installedHead);
+    m_installedHead->setVisible(!here.isEmpty()); // no empty heading before the first install
     for (RunnerCard* c : std::as_const(here))
         m_list->addWidget(c);
     m_list->addWidget(m_availableHead); // (parented first: shown before, it was a window of its own)

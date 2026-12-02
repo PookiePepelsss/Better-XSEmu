@@ -81,7 +81,7 @@ void TestControllers::initTestCase()
     QFile feed(m_fixtures.filePath(QStringLiteral("feed.json")));
     QVERIFY(feed.open(QIODevice::WriteOnly));
     feed.write(R"({"xsemu": {"protocol": true, "default": true, "name": "XSEmu Core legacy"}, "fake-release": {"keep": true}, "fake-source": {"keep": true}, "fake-release-b": {"keep": true}, "fake-mirrors": {"keep": true}, )"
-               R"("fake-no-precache": {"keep": true}, "victory-nvidia": {"keep": true}})");
+               R"("fake-no-precache": {"keep": true}, "foxhound": {"keep": true}})");
     feed.close();
     qputenv("XSEMU_RUNNER_FEED", feed.fileName().toUtf8());
     QVERIFY(DevFixtures::materialize(QStringLiteral(XSEMU_FIXTURES_DIR "/games"), m_fixtures.filePath(QStringLiteral("games"))));
@@ -172,11 +172,11 @@ static QJsonObject lastRecord(const QString& path)
     return lines.isEmpty() ? QJsonObject() : QJsonDocument::fromJson(lines.last().toUtf8()).object();
 }
 
-// VIctory-NVIDIA's warm prints a line only every 1000 pipelines: the bar follows the file it adds each
+// Foxhound's warm prints a line only every 1000 pipelines: the bar follows the file it adds each
 // made pipeline to, so it moves while the output is quiet
 void TestControllers::quietWarmStillMovesTheBar()
 {
-    const QString id = QString::fromLatin1(Runners::VictoryNvidia);
+    const QString id = QString::fromLatin1(Runners::DefaultRunner);
     installFakeRunner(id);
     const RunnerSpec* spec = Runners::find(id);
     const QString pipelines = QDir(spec->resolvedCacheDir()).filePath(QStringLiteral("pipelines"));
@@ -270,17 +270,6 @@ void TestControllers::eachRunnerTakesItsOwnGameSettings()
         }
     }
 
-    // VIctory-NVIDIA's `play` clears every VICTORY_* variable but its paths and reads its own
-    // victory-settings.txt over its --fps/--dlss/--framegen flags, so only its `--set` (applied after
-    // that file, play.rs settings()) is offered: the frame cap, as the switch the layer reads
-    const RunnerSpec& nv = *Runners::find(QStringLiteral("victory-nvidia"));
-    const RunnerSpec::Setting* fps = setting(nv, QStringLiteral("fps"));
-    QVERIFY(fps);
-    QVERIFY(fps->variable.isEmpty());
-    QCOMPARE(fps->arguments, (QStringList{QStringLiteral("--set"), QStringLiteral("VICTORY_FRAME_INTERVAL_US={value}")}));
-    QCOMPARE(fps->values, (QStringList{QString(), QStringLiteral("33333"), QStringLiteral("16667"), QStringLiteral("8333")})); // 30, 60 and 120 a second
-    QCOMPARE(nv.settings.size(), 1);
-    QVERIFY(!setting(nv, QStringLiteral("output")));
 }
 
 void TestControllers::warmupFinishesThroughEveryPhase()
@@ -689,7 +678,7 @@ void TestControllers::aRunnerWithoutPrecacheSaysSo()
 
 void TestControllers::nvidiaRunnerPrecachesRecordedPipelines()
 {
-    const QString id = QStringLiteral("victory-nvidia");
+    const QString id = QStringLiteral("foxhound");
     installFakeRunner(id);
     const RunnerSpec* spec = Runners::find(id);
     const Game game = fixtureGame(QStringLiteral("Signal Garden"));
@@ -718,9 +707,7 @@ void TestControllers::nvidiaRunnerPrecachesRecordedPipelines()
     QCOMPARE(run.total, 1996);
     const auto tokens = spec->tokens(game.folder, QDir(game.folder).filePath(game.exe), game.titleId(), QStringLiteral("lockhart"), 0);
     const auto env = spec->processEnvironment(tokens, {});
-    QCOMPARE(env.value(QStringLiteral("VICTORY_PIPELINE_BOOK")), QStringLiteral("1"));
-    QCOMPARE(env.value(QStringLiteral("VICTORY_HOST_WAVE")), QStringLiteral("32"));
-    QCOMPARE(QDir::fromNativeSeparators(env.value(QStringLiteral("VICTORY_HOME"))), spec->dataDir());
+    QCOMPARE(QDir::fromNativeSeparators(env.value(QStringLiteral("VICTORY_CACHE_DIR"))), spec->dataDir() + QStringLiteral("/cache"));
 }
 
 void TestControllers::busyMarkerBlocksPlayAndWarmup()

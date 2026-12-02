@@ -492,7 +492,7 @@ void TestCustomRunner::removingAnInstalledCustomRunnerKeepsItsFiles()
         Services s;
         QCOMPARE(s.runners.status(spec->id).state, RunnerManager::State::Installed);
         QVERIFY(s.runners.isRunnable(spec->id));
-        QVERIFY2(!s.runners.removeCustomRunner(QStringLiteral("victory-nvidia"), QStringLiteral("xsemu"), &error),
+        QVERIFY2(!s.runners.removeCustomRunner(QStringLiteral("foxhound"), QStringLiteral("xsemu"), &error),
                  "a curated runner must never be removable");
         QVERIFY2(error.contains(QStringLiteral("comes with")), qPrintable(error));
         s.runners.setInUseCheck([](const QString&) { return QStringLiteral("It is running a game; stop it first."); });

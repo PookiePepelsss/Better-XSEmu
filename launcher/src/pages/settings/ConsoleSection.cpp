@@ -14,14 +14,14 @@ QWidget* SettingsSections::console(Services& s)
 {
     const SettingsKit::Section sec = SettingsKit::makeSection(
         QStringLiteral("Console"),
-        QStringLiteral("The Xbox Series model VIctory-NVIDIA reports to the game. It sets the title memory budget and the resolution targets the game picks."));
+        QStringLiteral("The Xbox Series model the emulator reports to the game. It sets the title memory budget and the resolution targets the game picks."));
     sec.caps(QStringLiteral("Device type"));
     auto* cards = new QWidget;
     auto* h = new QHBoxLayout(cards);
     h->setContentsMargins(0, 0, 0, 0);
     h->setSpacing(12);
     auto* seriesS = new ChoiceCard(QStringLiteral("Series S"), QStringLiteral("lockhart · 8 GB title memory"),
-                                   QStringLiteral("Lower resolution targets and smaller allocations. The model VIctory-NVIDIA is tuned for."),
+                                   QStringLiteral("Lower resolution targets and smaller allocations. The model the emulator is tuned for."),
                                    QStringLiteral("DEFAULT"));
     auto* seriesX = new ChoiceCard(QStringLiteral("Series X"), QStringLiteral("anaconda · 13.5 GB title memory"),
                                    QStringLiteral("Higher resolution targets and bigger allocations. Needs much more RAM and VRAM."));

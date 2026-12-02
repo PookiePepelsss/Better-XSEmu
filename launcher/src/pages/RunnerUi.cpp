@@ -81,7 +81,7 @@ void updatePrecacheBadge(Badge* badge, const RunnerSpec& spec, bool coreWarmupEn
     badge->setText(text);
     // quiet when it works (most runners), coloured only for the one that cannot precache
     badge->setTone(supported && !coreDisabled ? Theme::Tone::Neutral : Theme::Tone::Warning);
-    badge->setToolTip(coreDisabled ? QStringLiteral("The VIctory-NVIDIA warm-up is turned off in this build.")
+    badge->setToolTip(coreDisabled ? QStringLiteral("The emulator warm-up is turned off in this build.")
                                    : supported ? spec.precacheNote : spec.precacheUnsupportedReason());
 }
 
@@ -281,7 +281,7 @@ void confirmInstall(QWidget* window, Services& s, const QString& runnerId, std::
         d->body()->addSpacing(12);
         d->body()->addWidget(new InfoNote(QStringLiteral("This runner is tuned for %1 GPUs. This PC has %2, so %3 is the better fit.")
                                               .arg(spec->recommendFor == RunnerSpec::Vendor::Amd ? QStringLiteral("AMD") : QStringLiteral("NVIDIA"),
-                                                   hw.gpuNameOrUnknown(), better ? better->name : QStringLiteral("VIctory-NVIDIA")),
+                                                   hw.gpuNameOrUnknown(), better ? better->name : Runners::defaultSpec().name),
                                           Theme::Tone::Warning, QStringLiteral("warning")));
     }
     for (const QString& note : {build ? spec->buildNote : QString(), spec->note}) {

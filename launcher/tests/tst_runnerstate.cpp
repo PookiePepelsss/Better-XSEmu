@@ -231,7 +231,7 @@ void TestRunnerState::precacheCapabilitiesMatchInCardsAndWarmupPicker()
     QVERIFY(popup && popup->isVisible());
     // a PS5 runner is never a row for an Xbox game's warm-up
     QVERIFY(!popup->findChild<QWidget*>(QStringLiteral("runsWith-kytyps5")));
-    for (const auto& [id, method] : {std::pair{"xsemu", "Built-in warm-up"}, std::pair{"victory-nvidia", "victory.exe warm"}}) {
+    for (const auto& [id, method] : {std::pair{"xsemu", "Built-in warm-up"}, std::pair{"foxhound", "victory.exe warm"}}) {
         const auto runnerId = QString::fromLatin1(id);
         auto* card = w.findChild<QWidget*>(QStringLiteral("runner-") + runnerId);
         auto* row = popup->findChild<QWidget*>(QStringLiteral("runsWith-") + runnerId);
@@ -341,7 +341,7 @@ void TestRunnerState::runnerPickerKeepsItsRowsAndActionsInBounds()
     QVERIFY(picked.isValid());
     RunnerManager::Status missing;
     missing.state = RunnerManager::State::NotInstalled;
-    s.runners.simulateForScreenshot(QStringLiteral("victory-nvidia"), missing);
+    s.runners.simulateForScreenshot(QStringLiteral("foxhound"), missing);
     MainWindow w(s);
     w.resize(1280, 720);
     w.show();
@@ -359,7 +359,7 @@ void TestRunnerState::runnerPickerKeepsItsRowsAndActionsInBounds()
     for (const QWidget* row : popup->findChildren<QWidget*>(QRegularExpression(QStringLiteral("^runsWith-[a-z]"))))
         if (!core || row->mapTo(popup, QPoint()).y() < core->mapTo(popup, QPoint()).y())
             core = row;
-    auto* install = popup->findChild<QAbstractButton*>(QStringLiteral("runsWithInstall-victory-nvidia"));
+    auto* install = popup->findChild<QAbstractButton*>(QStringLiteral("runsWithInstall-foxhound"));
     const auto* manage = popup->findChild<QAbstractButton*>(QStringLiteral("manageRunners"));
     QVERIFY(card && list && core && install && manage);
     for (const QSize size : {QSize(1280, 720), QSize(1305, 848), QSize(1044, 678)}) {
@@ -544,13 +544,13 @@ void TestRunnerState::changeLocationWaitsForItsRuns()
     // an open picker follows a location change (every runner's state at once) as one picker
     w.showGameDetails(g);
     w.gameDetailsPage()->runsWith()->openPicker();
-    s.settings.setRunnerLocation(QStringLiteral("victory-nvidia"), m_dir.filePath(QStringLiteral("K")));
+    s.settings.setRunnerLocation(QStringLiteral("foxhound"), m_dir.filePath(QStringLiteral("K")));
     QTest::qWait(50);
     int open = 0;
     for (QWidget* pop : w.findChildren<QWidget*>(QStringLiteral("runsWithPicker")))
         open += pop->isVisible() ? 1 : 0;
     QCOMPARE(open, 1);
-    s.settings.setRunnerLocation(QStringLiteral("victory-nvidia"), {});
+    s.settings.setRunnerLocation(QStringLiteral("foxhound"), {});
 }
 
 void TestRunnerState::leftOverFilesOfferReinstallAndUninstall()

@@ -64,8 +64,8 @@ QList<SaveTransfer::Target> SaveTransfer::targets(const AppSettings& settings, c
         : QDir(QFileInfo(settings.emulatorPath()).absolutePath()).absoluteFilePath(configured);
     QList<Target> result;
     for (const RunnerSpec* spec : runners) {
-        if (!spec)
-            continue;
+        if (!spec || spec->platform == RunnerSpec::Platform::Ps5)
+            continue; // the save formats here are Xbox ones
         if (spec->speaksCoreProtocol()) {
             result.append(Target{spec->id, QDir(coreData).filePath(titleId() + QStringLiteral("/gamesave/") + scid), SaveStore::Format::Core});
             continue;

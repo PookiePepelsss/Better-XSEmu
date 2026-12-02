@@ -2,7 +2,7 @@
 
 # XSEmu
 
-**A Windows launcher for console games you own: Xbox Series X|S (GDK) games with VIctory-NVIDIA, PS5 games with KytyPS5.**
+**A Windows launcher for console games you own: Xbox Series X|S (GDK) games with VIctory-based runners, PS5 games with KytyPS5.**
 
 **[Download XSEmu Launcher](https://github.com/PookiePepelsss/Better-XSEmu/releases)**
 
@@ -39,8 +39,8 @@ pick a runner's version, warms up shaders before you play, and keeps itself up t
    [Releases](https://github.com/PookiePepelsss/Better-XSEmu/releases) and run it. It unpacks to
    `%LOCALAPPDATA%\Programs\XSEmu` and starts the launcher; run it again to update in place.
    (The same files are in `XSEmuLauncher-windows.zip` if you'd rather extract them yourself.)
-2. Xbox games run with **VIctory-NVIDIA**, the default runner. Install it from **Runners** (see
-   [Runners](#runners) about its download). Open the launcher later from
+2. Xbox games run with **Foxhound** by default; install it (or jaxe or ReVIctory) from **Runners**.
+   Open the launcher later from
    `%LOCALAPPDATA%\Programs\XSEmu\XSEmuLauncher\bin\XSEmuLauncher.exe`.
 3. Add a folder that holds unpacked games you dumped from your own console, then play from
    **Library**.
@@ -50,28 +50,30 @@ The launcher recognises a game folder by what it contains:
 
 | Platform | Folder contains | Runs with |
 |---|---|---|
-| Xbox Series X\|S | `MicrosoftGame.config` | VIctory-NVIDIA |
+| Xbox Series X\|S | `MicrosoftGame.config` | Foxhound (default), jaxe or ReVIctory |
 | PS5 | `eboot.bin` and `sce_sys/param.json` | KytyPS5 |
 
 ## Runners
 
 | Runner | Games | Install | What it is |
 |---|---|---|---|
-| **VIctory-NVIDIA** | Xbox | Release download | The default. Tuned for NVIDIA RTX GPUs, with DLSS and frame generation. It starts as Series S; DLSS, frame generation, resolution and its other switches are in its F1 menu. |
+| **[Foxhound](https://github.com/readmet3xt-lab/foxhound)** | Xbox | Release download | The default. NVIDIA RTX and AMD Radeon, with DLSS or FSR (their SDKs are separate downloads). Developed on NVIDIA. |
+| **[jaxe](https://github.com/eikkapine/jaxe)** | Xbox | Release download | AMD Radeon, tuned for steady frame pacing. Started directly, without its own launcher's per-PC tuning. |
+| **[ReVIctory](https://github.com/ReTerryDavis/ReVIctory)** | Xbox | Built from source | AMD RDNA 4 (Radeon RX 9070 XT), aiming for a steady 30 fps, with FSR. Needs Rust and the Visual Studio C++ tools. |
 | **KytyPS5** | PS5 | Release download | [KytyPS5](https://github.com/KytyPS5/KytyPS5), a PlayStation 5 translation layer that uses Vulkan. |
 
 Each downloaded runner is checked against its published SHA-256 before it is installed. To switch a
 runner to a newer or older version, use the version picker on its card in **Runners**. The launcher keeps the copy you were
 using, so you can roll back with one click.
 
-> **VIctory-NVIDIA's download is currently unavailable.** Its GitHub repository was blocked on
-> 2026-12-01 after a DMCA notice, so a fresh install from **Runners** fails. A copy that is already
-> installed keeps working.
+The Xbox runners are VIctory forks. The launcher recommends one by GPU: Foxhound on NVIDIA, jaxe or
+ReVIctory on AMD. VIctory-NVIDIA was removed after its repository was blocked by a DMCA notice on
+2026-12-01.
 
-Launcher settings that reach VIctory-NVIDIA: **Start games in** (fullscreen), **Scaling** (stretch),
-the **Frame rate overlay**, the **D3D12 adapter** and **Keyboard and mouse as gamepad**. Its warm-up
-progress is read from the file it records each built pipeline in, so the bar keeps moving between
-the lines it prints.
+Launcher settings that reach these runners: **Start games in** (fullscreen), **Scaling** (stretch),
+the **Frame rate overlay**, the **D3D12 adapter** and **Keyboard and mouse as gamepad**. Warm-up
+progress is read from the file `warm` records each built pipeline in, so the bar keeps moving
+between the lines it prints. How well a title runs is up to each runner.
 
 Anything you add as a **custom runner** (a GitHub fork) is built from source on your PC.
 
@@ -111,8 +113,8 @@ repository makes no claims about whether any title works. KytyPS5 publishes
 ## Requirements
 
 - Windows 10 or 11, x64.
-- **VIctory-NVIDIA:** a D3D12 GPU with Shader Model 6.6 and mesh shaders. On Windows 10 it can fetch
-  Microsoft's newer Direct3D 12 runtime itself. DLSS needs an NVIDIA RTX GPU and NVIDIA's DLLs.
+- **Xbox runners:** a D3D12 GPU with Shader Model 6.6 and mesh shaders, and 16 GB of RAM at least
+  (32 GB recommended). DLSS needs an NVIDIA RTX GPU and NVIDIA's DLLs; FSR needs AMD's FidelityFX DLLs.
 - **KytyPS5:** a GPU with Vulkan drivers.
 - Games you own and dumped yourself. See [Legal](#legal).
 
@@ -129,7 +131,7 @@ cmake --install build --prefix dist
 Add `-DXSEMU_LAUNCHER_TESTS=ON -DXSEMU_FAKE_EMULATOR=ON` to build the launcher tests, then run
 `ctest` in the build folder.
 
-The VIctory-NVIDIA source tree in `core/` builds with Rust (the toolchain is pinned in
+The VIctory source tree in `core/` builds with Rust (the toolchain is pinned in
 `core/rust-toolchain.toml`); the launcher no longer ships it:
 
 ```powershell
@@ -143,14 +145,15 @@ cargo test --release --locked --workspace
 | Path | Contents |
 |---|---|
 | [`launcher/`](launcher/) | XSEmu Launcher, the Qt desktop app: library, runners, settings, saves and updates. |
-| [`core/`](core/) | The VIctory-NVIDIA source tree with this fork's fixes (formerly built as XSEmu Nova; no longer shipped). See [UPSTREAM.md](UPSTREAM.md). |
+| [`core/`](core/) | A VIctory source tree with this fork's fixes (formerly built as XSEmu Nova; no longer shipped). See [UPSTREAM.md](UPSTREAM.md). |
 | `crates/`, `tests/` | The earlier XCL-based Core. The launcher no longer runs it; it is kept for reference and for its history. |
 | `docs/` | Design notes. |
 | `scripts/`, `tools/` | Build and test helpers. |
 
 ## Credits and licence
 
-- **VIctory-NVIDIA** and the VIctory projects it comes from run Xbox games; `core/` holds its source.
+- **Foxhound**, **jaxe** and **ReVIctory** are separate GPL-3.0 VIctory forks by their own authors; the launcher
+  downloads or builds their official sources, and nothing of theirs is bundled.
 - XSEmu itself started from [XCL](https://github.com/ivall/xcl), by ivall and the XCL contributors.
 - **KytyPS5** is a separate GPL-2.0 project by its own authors. The launcher downloads their
   official release, and nothing of theirs is bundled.
