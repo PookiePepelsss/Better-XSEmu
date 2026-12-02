@@ -346,6 +346,22 @@ where
     device.ok_or_else(|| windows::core::Error::from(windows::Win32::Foundation::E_FAIL))
 }
 
+/// Whether a device at `feature_level` can be made on `adapter`, without making one.
+pub fn device_supported<P>(adapter: P, feature_level: D3D_FEATURE_LEVEL) -> bool
+where
+    P: Param<IUnknown>,
+{
+    let none = std::ptr::null_mut::<Option<ID3D12Device>>();
+    // SAFETY: a null out-pointer asks only whether the device can be made.
+    unsafe {
+        match state() {
+            State::Loaded { factory, .. } => factory.CreateDevice(adapter, feature_level, none),
+            _ => D3D12CreateDevice(adapter, feature_level, none),
+        }
+    }
+    .is_ok()
+}
+
 /// Retrieve a D3D12 configuration/debug interface (`ID3D12Debug`,
 /// `ID3D12DeviceRemovedExtendedDataSettings`, etc.) from the Agility SDK factory when
 /// loaded, otherwise from inbox `D3D12GetDebugInterface`.

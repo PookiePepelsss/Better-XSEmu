@@ -277,7 +277,6 @@ QList<RunnerSpec> build()
     // XCL Nova, the default for Xbox games: our build of XCL (nova/, upstream XCL with this
     // project's fixes), a general compatibility layer for the Series GDK catalogue rather than one
     // title's. It ships beside the launcher as core\XCLNova.exe; `run <folder>` in its own window.
-    // Its shader pre-cache needs each title's pack, so it declares none.
     RunnerSpec xcl;
     xcl.id = QLatin1String(DefaultRunner);
     xcl.name = QStringLiteral("XCL Nova");
@@ -290,6 +289,14 @@ QList<RunnerSpec> build()
     xcl.install = RunnerSpec::Install::Bundled;
     xcl.executable = QStringLiteral("XCLNova.exe");
     xcl.launchArgs = {QStringLiteral("run"), QStringLiteral("{gameDir}")};
+    // its warm-up: every shader of the title's packs translated and compiled into the cache, then the
+    // pipelines earlier runs recorded; both read the game folder and print "done/total" lines
+    xcl.precache = {{{QStringLiteral("shaders"), QStringLiteral("{gameDir}"), QStringLiteral("--precompile")}, {}, false,
+                     RunnerSpec::PrecacheCancel::Kill, QStringLiteral("Compiling shaders")},
+                    {{QStringLiteral("pso-precompile"), QStringLiteral("{gameDir}"), QStringLiteral("--used")}, {}, false,
+                     RunnerSpec::PrecacheCancel::Kill, QStringLiteral("Building pipelines")}};
+    xcl.precacheMethod = QStringLiteral("XCLNova.exe shaders --precompile");
+    xcl.precacheNote = QStringLiteral("Compiles the game's shaders, then builds the pipelines earlier runs used. The first pre-cache of a large game can take hours.");
     xcl.stop = RunnerSpec::Stop::CloseWindow;
     xcl.stopGraceMs = 10000;
     xcl.embed = RunnerSpec::Embed::Docked;

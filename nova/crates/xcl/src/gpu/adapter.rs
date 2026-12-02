@@ -115,6 +115,16 @@ pub(crate) fn select_indices<S: AsRef<str>>(names: &[S], sel: &Selector) -> Vec<
     Vec::new()
 }
 
+/// Indices into `names` the device is tried on in turn: those `sel` allows, or all of them when
+/// it allows none (none for `warp`).
+pub(crate) fn device_order<S: AsRef<str>>(names: &[S], sel: &Selector) -> Vec<usize> {
+    if *sel == Selector::Warp {
+        return Vec::new();
+    }
+    let picked = select_indices(names, sel);
+    if picked.is_empty() { (0..names.len()).collect() } else { picked }
+}
+
 /// The adapter's name from its description.
 pub fn name(desc: &DXGI_ADAPTER_DESC1) -> String {
     let n = desc.Description.iter().position(|&c| c == 0).unwrap_or(desc.Description.len());
@@ -140,13 +150,33 @@ pub fn hardware(factory: &IDXGIFactory6) -> Vec<(IDXGIAdapter1, DXGI_ADAPTER_DES
 
 /// The hardware adapters `sel` allows, in high-performance order (empty for `warp`).
 pub fn candidates(factory: &IDXGIFactory6, sel: &Selector) -> Vec<(IDXGIAdapter1, DXGI_ADAPTER_DESC1)> {
+    pick(factory, |names| select_indices(names, sel))
+}
+
+/// The hardware adapters the device is tried on in turn ([`device_order`]).
+pub fn device_candidates(factory: &IDXGIFactory6, sel: &Selector) -> Vec<(IDXGIAdapter1, DXGI_ADAPTER_DESC1)> {
+    pick(factory, |names| device_order(names, sel))
+}
+
+fn pick(factory: &IDXGIFactory6, indices: impl FnOnce(&[String]) -> Vec<usize>) -> Vec<(IDXGIAdapter1, DXGI_ADAPTER_DESC1)> {
     let hw = hardware(factory);
     let names: Vec<String> = hw.iter().map(|(_, d)| name(d)).collect();
     let mut keep = vec![false; hw.len()];
-    for i in select_indices(&names, sel) {
+    for i in indices(&names) {
         keep[i] = true;
     }
     hw.into_iter().enumerate().filter(|(i, _)| keep[*i]).map(|(_, a)| a).collect()
+}
+
+/// PCI vendor id of the adapter the title's device is made on (`hle::d3d12x::real::init`):
+/// the first of [`device_candidates`] that supports a device; `None` for WARP.
+pub fn vendor() -> Option<u32> {
+    let factory: IDXGIFactory6 = unsafe { CreateDXGIFactory2(DXGI_CREATE_FACTORY_FLAGS(0)) }.ok()?;
+    let sel = Selector::from_env_or(&crate::state::config().d3d12_adapter);
+    device_candidates(&factory, &sel)
+        .into_iter()
+        .find(|(a, _)| crate::gpu::agility::device_supported(a, windows::Win32::Graphics::Direct3D::D3D_FEATURE_LEVEL_12_0))
+        .map(|(_, d)| d.VendorId)
 }
 
 /// "`sel` matches no adapter (have: 0 = …, 1 = …)" – for logs and test skips.

@@ -383,8 +383,17 @@ void showNotEnoughRam(QWidget* window, const Game& game, const EmulatorControlle
 
 bool LaunchErrors::shadersCold(Services& s, const Game& game)
 {
-    if (!s.emulator.runnerFor(game).speaksCoreProtocol())
-        return false; // the cores built on VIctory keep their own cache; their pre-cache is optional
+    if (const RunnerSpec& runner = s.emulator.runnerFor(game); !runner.speaksCoreProtocol()) {
+        // a runner with its own pre-cache: offered until one has finished for this game with it, so a
+        // first run does not stall on every shader it meets
+        if (!runner.supportsPrecache())
+            return false;
+        const QList<WarmupRun> runs = s.settings.recentWarmups();
+        return std::none_of(runs.cbegin(), runs.cend(), [&](const WarmupRun& r) {
+            return r.titleId == game.titleId() && r.runnerId == runner.id
+                && (r.result == WarmupRun::Result::Finished || r.result == WarmupRun::Result::NothingToBuild);
+        });
+    }
     switch (shownShaderState(s.settings, game.titleId(), s.settings.recentWarmups(), s.shaderCache.snapshot())) {
     case TitleShaderState::NeverWarmed:
     case TitleShaderState::LastRunIncomplete:
@@ -448,6 +457,7 @@ void LaunchErrors::confirmPlay(QWidget* window, Services& s, const Game& game, s
         d->body()->addLayout(row);
     }
     auto* always = new CheckRow(QStringLiteral("Always warm up first for this game"));
+    always->setChecked(true); // a game is never first played cold unless the player says so
     d->body()->addSpacing(20);
     d->body()->addWidget(always);
 
@@ -456,10 +466,8 @@ void LaunchErrors::confirmPlay(QWidget* window, Services& s, const Game& game, s
         if (always->isChecked())
             s.settings.setGameOverride(titleId, alwaysKey, true);
     };
-    d->addButton(actionButton(d, QStringLiteral("Play anyway"), [remember, play] {
-        remember();
-        play();
-    }, Button::Variant::Secondary));
+    // the box is about warming up: playing anyway never turns forced warm-ups on
+    d->addButton(actionButton(d, QStringLiteral("Play anyway"), [play] { play(); }, Button::Variant::Secondary));
     d->addButton(actionButton(d, QStringLiteral("Warm up first"), [remember, warmUp] {
         remember();
         warmUp();

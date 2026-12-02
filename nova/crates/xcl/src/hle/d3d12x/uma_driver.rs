@@ -75,6 +75,34 @@ fn parse_mixed(raw: &str) -> Option<Vec<(usize, usize)>> {
     (!ranges.is_empty()).then_some(ranges)
 }
 
+/// The smallest CUSTOM tail left after the last GPU_UPLOAD range; a smaller one goes to that range.
+/// shortcut: 256 MB is from the #505 / #3568 reports (a 79 MB tail lost the device), not measured;
+/// revisit once a tail size is measured to be safe.
+const MIXED_MIN_TAIL: usize = 256 << 20;
+
+/// `ranges` fitted to the window actually made (`size`): a stored coherent size can be smaller or
+/// larger than the ranges were written for, and a range cut off by the window's end, or one that
+/// leaves only a sliver of CUSTOM memory after it, ended runs before their first frame (#3568).
+/// Ranges that do not fit whole are left out; a short tail joins the last range. None: none fit.
+fn fit_mixed(ranges: Vec<(usize, usize)>, size: usize) -> Option<Vec<(usize, usize)>> {
+    let mut kept: Vec<(usize, usize)> = Vec::with_capacity(ranges.len());
+    for (start, len) in ranges {
+        if start.checked_add(len).is_some_and(|end| end <= size) {
+            kept.push((start, len));
+        } else {
+            crate::xlog_warn!("D3D12.X: XCL_UMA_DRIVER=mixed: the range at {} MB ({} MB) does not fit the {} MB coherent window, so it stays CUSTOM",
+                start >> 20, len >> 20, size >> 20);
+        }
+    }
+    if let Some(last) = kept.last_mut() {
+        let tail = size - (last.0 + last.1);
+        if tail != 0 && tail < MIXED_MIN_TAIL {
+            last.1 += tail;
+        }
+    }
+    (!kept.is_empty()).then_some(kept)
+}
+
 /// PCI vendor id of `device`'s adapter.
 fn vendor(device: &ID3D12Device) -> Option<u32> {
     use windows::Win32::Graphics::Dxgi::{CreateDXGIFactory1, IDXGIAdapter, IDXGIFactory4};
@@ -273,7 +301,7 @@ pub(super) struct Remade {
 /// `remake`, or `remake_mixed` with `XCL_UMA_DRIVER=mixed:...` when `first` (the ranges are those
 /// of the first coherent window; a 16-window layout's further ones are one CUSTOM heap each).
 pub(super) unsafe fn remake_window(device: &ID3D12Device, base: usize, size: usize, first: bool) -> Result<Remade, String> {
-    if let Some(ranges) = mixed_ranges().filter(|_| first) {
+    if let Some(ranges) = mixed_ranges().filter(|_| first).and_then(|r| fit_mixed(r, size)) {
         if gpu_upload_heaps(device) {
             return remake_mixed(device, base, size, &ranges);
         }
@@ -689,7 +717,7 @@ pub(super) unsafe fn read_vram_bytes(at: usize, len: usize) -> Option<Vec<u8>> {
 
 #[cfg(test)]
 mod tests {
-    use super::{build_segments, decide, parse_mixed};
+    use super::{build_segments, decide, fit_mixed, parse_mixed};
 
     /// The tests that remake a mixed window run one at a time: a remake reserves the process's other
     /// free stretches so that the driver maps each segment at its place, and another remake releasing
@@ -714,6 +742,14 @@ mod tests {
         assert_eq!(parse_mixed("mixed:1536:1792"), Some(vec![(1536 << 20, 1792 << 20)]));
         assert_eq!(parse_mixed(" mixed:2048:512,512:256 "), Some(vec![(512 << 20, 256 << 20), (2048 << 20, 512 << 20)]));
         assert_eq!(parse_mixed("mixed:0:0"), None);
+        // #3568: the ranges are fitted to the window actually made
+        const MB: usize = 1 << 20;
+        let r = || vec![(1536 * MB, 1792 * MB)];
+        assert_eq!(fit_mixed(r(), 4096 * MB), Some(r()), "fits with a large tail: unchanged");
+        assert_eq!(fit_mixed(r(), 2895 * MB), None, "cut off by the window's end: left out");
+        assert_eq!(fit_mixed(r(), 3407 * MB), Some(vec![(1536 * MB, 1871 * MB)]), "a 79 MB tail joins the range");
+        assert_eq!(fit_mixed(r(), 3328 * MB), Some(r()), "ends exactly at the window's end");
+        assert_eq!(fit_mixed(vec![(512 * MB, 256 * MB), (2048 * MB, 4096 * MB)], 4096 * MB), Some(vec![(512 * MB, 256 * MB)]));
         assert_eq!(parse_mixed("mixed:12"), None);
         assert_eq!(parse_mixed("custom"), None);
     }

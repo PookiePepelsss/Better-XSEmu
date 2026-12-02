@@ -986,12 +986,10 @@ pub(super) fn init_with_remap(allow_driver_remap: bool) -> Result<String, String
         let mut vendor = 0x1414; // WARP is Microsoft's adapter
         let sel = crate::gpu::adapter::Selector::from_env_or(&cfg.d3d12_adapter);
         if sel != crate::gpu::adapter::Selector::Warp {
-            let mut list = crate::gpu::adapter::candidates(&factory, &sel);
-            if list.is_empty() {
+            if crate::gpu::adapter::candidates(&factory, &sel).is_empty() {
                 crate::xlog_warn!("D3D12: {} – using auto", crate::gpu::adapter::no_match(&factory, &sel));
-                list = crate::gpu::adapter::candidates(&factory, &crate::gpu::adapter::Selector::Auto);
             }
-            for (adapter, desc) in list {
+            for (adapter, desc) in crate::gpu::adapter::device_candidates(&factory, &sel) {
                 if let Ok(dev) = crate::gpu::agility::create_device(&adapter, D3D_FEATURE_LEVEL_12_0) {
                     super::gpu_awake::start(&dev, desc.VendorId);
                     device = Some(dev);
@@ -1021,6 +1019,7 @@ pub(super) fn init_with_remap(allow_driver_remap: bool) -> Result<String, String
             }
         }
         open_uma(&device, allow_driver_remap);
+        crate::gpu::rebar::init(&device);
         super::device_x::probe_dynamic_depth_bias(&device);
         crate::shaders::pipeline_library::activate(&device)?;
         probe_logic_op(&device);
@@ -3927,6 +3926,7 @@ unsafe extern "system" fn dev_create_committed_resource_x(this: *mut c_void, pro
     let hr = dev_create_committed_resource(this, props, flags, desc, st as usize, clear, riid, ppv);
     if hr >= 0 && pc_full.is_some() && !ppv.is_null() && !(*ppv).is_null() {
         super::depth_uav::note_created(*ppv, &(console_desc as *const [u8; 0x38]).read_unaligned(), None, st);
+        super::barrier_groups::note_created(*ppv as usize, st);
         super::lut3d::created("CreateCommittedResource (a PC resource: not in the title's memory)", *ppv, Some(&(console_desc as *const [u8; 0x38]).read_unaligned()), None, false, st);
     }
     if hr < 0 {
@@ -4481,6 +4481,10 @@ unsafe fn placed_in_heap_x(this: *mut c_void, heap: usize, offset: usize, desc: 
         return hr;
     }
     let hr = dev_create_placed_resource(this, heap, offset, desc, state, clear, riid, ppv);
+    if hr >= 0 && !ppv.is_null() && !(*ppv).is_null() {
+        // (a buffer is not recorded)
+        super::barrier_groups::note_created(*ppv as usize, state as u32 & PC_RESOURCE_STATES);
+    }
     if hr >= 0 || desc == 0 || !crate::gpu::shader::readable(desc, 0x38) {
         return hr;
     }
@@ -4519,6 +4523,7 @@ unsafe fn placed_in_heap_x(this: *mut c_void, heap: usize, offset: usize, desc: 
     let hr = hr3.unwrap_or(hr2);
     if hr >= 0 && is_texture && !ppv.is_null() && !(*ppv).is_null() {
         super::depth_uav::note_created(*ppv, &x, None, st);
+        super::barrier_groups::note_created(*ppv as usize, st);
     }
     hr
 }
@@ -4559,6 +4564,7 @@ unsafe fn own_memory_if_larger_on_the_pc(this: *mut c_void, heap: usize, offset:
     }
     if hr >= 0 && !ppv.is_null() && !(*ppv).is_null() {
         super::depth_uav::note_created(*ppv, &x, None, made_in);
+        super::barrier_groups::note_created(*ppv as usize, made_in);
     }
     static N: AtomicU64 = AtomicU64::new(0);
     if N.fetch_add(1, Ordering::Relaxed) < 8 {
@@ -6406,6 +6412,9 @@ unsafe fn compute_container(this: *mut c_void, f: PsoFn, d: &D3D12_COMPUTE_PIPEL
     // A program built again gets the driver's own result of its first build: a retail title
     // made 14 big compute pipelines twice while loading, 13 - 30 s each the second time.
     let key = compute_blob_key_for(dxil, rs as usize, copy.Flags.0, copy.NodeMask);
+    // One build at a time per key (#3220): a second caller waits for the first, then finds its blob
+    // below instead of starting the same cold driver compile. Other keys never wait on this.
+    let _flight = COMPUTE_FLIGHT.claim(key);
     let mut cached = compute_blob(key);
     // … and one built in an earlier run gets the blob kept on disk then (`driver_cache`)
     let disk = match mode {
@@ -7344,6 +7353,118 @@ const COMPUTE_BLOB_MIN_DXIL: usize = 16 << 10;
 #[cfg_attr(not(test), allow(dead_code))]
 fn compute_blob_key(dxil: &[u8], rs: usize, flags: i32) -> (u64, usize, i32) {
     compute_blob_key_for(dxil, rs, flags, 0)
+}
+
+/// One holder at a time per key; entries leave the map when nobody holds or waits on them, so it
+/// never outgrows the builds in flight. A panic in a holder releases the key (the poisoned lock
+/// is taken over), so a failed build never blocks the next one.
+pub(crate) struct KeyedFlight<K> {
+    map: std::sync::Mutex<Option<HashMap<K, std::sync::Arc<std::sync::Mutex<()>>>>>,
+}
+
+pub(crate) struct FlightGuard<'a, K: std::hash::Hash + Eq + Copy> {
+    owner: &'a KeyedFlight<K>,
+    key: K,
+    cell: std::sync::Arc<std::sync::Mutex<()>>,
+    held: Option<std::sync::MutexGuard<'static, ()>>,
+}
+
+impl<K: std::hash::Hash + Eq + Copy> KeyedFlight<K> {
+    pub(crate) const fn new() -> Self {
+        Self { map: std::sync::Mutex::new(None) }
+    }
+
+    pub(crate) fn claim(&self, key: K) -> FlightGuard<'_, K> {
+        let cell = self.map.lock().unwrap_or_else(|e| e.into_inner()).get_or_insert_with(HashMap::new).entry(key).or_default().clone();
+        // SAFETY: the guard borrows `cell`'s mutex, which `FlightGuard` keeps alive in `cell` and
+        // drops after `held` (fields drop in order; `held` is taken first in `drop`)
+        let held = unsafe { std::mem::transmute::<std::sync::MutexGuard<'_, ()>, std::sync::MutexGuard<'static, ()>>(cell.lock().unwrap_or_else(|e| e.into_inner())) };
+        FlightGuard { owner: self, key, cell, held: Some(held) }
+    }
+
+    #[cfg(test)]
+    fn len(&self) -> usize {
+        self.map.lock().unwrap().as_ref().map_or(0, HashMap::len)
+    }
+}
+
+impl<K: std::hash::Hash + Eq + Copy> Drop for FlightGuard<'_, K> {
+    fn drop(&mut self) {
+        drop(self.held.take());
+        let mut map = self.owner.map.lock().unwrap_or_else(|e| e.into_inner());
+        // the map's reference and ours: nobody else holds or waits on this key
+        if std::sync::Arc::strong_count(&self.cell) == 2 {
+            if let Some(m) = map.as_mut() {
+                m.remove(&self.key);
+            }
+        }
+    }
+}
+
+static COMPUTE_FLIGHT: KeyedFlight<(u64, usize, i32)> = KeyedFlight::new();
+
+#[cfg(test)]
+mod keyed_flight_tests {
+    use super::KeyedFlight;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::time::Duration;
+
+    /// Two callers of one key run one after the other: the second sees what the first published.
+    #[test]
+    fn one_key_builds_once_at_a_time() {
+        static FLIGHT: KeyedFlight<u32> = KeyedFlight::new();
+        let inside = AtomicUsize::new(0);
+        let most = AtomicUsize::new(0);
+        std::thread::scope(|s| {
+            for _ in 0..4 {
+                s.spawn(|| {
+                    let _g = FLIGHT.claim(7);
+                    let n = inside.fetch_add(1, Ordering::SeqCst) + 1;
+                    most.fetch_max(n, Ordering::SeqCst);
+                    std::thread::sleep(Duration::from_millis(20));
+                    inside.fetch_sub(1, Ordering::SeqCst);
+                });
+            }
+        });
+        assert_eq!(most.load(Ordering::SeqCst), 1);
+        assert_eq!(FLIGHT.len(), 0, "the key leaves the map with its last holder");
+    }
+
+    /// Different keys do not wait on each other.
+    #[test]
+    fn distinct_keys_build_together() {
+        static FLIGHT: KeyedFlight<u32> = KeyedFlight::new();
+        let a = FLIGHT.claim(1);
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::scope(|s| {
+            s.spawn(|| {
+                let _b = FLIGHT.claim(2);
+                tx.send(()).unwrap();
+            });
+            rx.recv_timeout(Duration::from_secs(5)).expect("key 2 was not held up by key 1");
+        });
+        drop(a);
+        assert_eq!(FLIGHT.len(), 0);
+    }
+
+    /// A holder that panics releases the key: the next caller gets it.
+    #[test]
+    fn a_panicking_holder_releases_the_key() {
+        static FLIGHT: KeyedFlight<u32> = KeyedFlight::new();
+        let r = std::panic::catch_unwind(|| {
+            let _g = FLIGHT.claim(3);
+            panic!("simulated build failure");
+        });
+        assert!(r.is_err());
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::scope(|s| {
+            s.spawn(|| {
+                let _g = FLIGHT.claim(3);
+                tx.send(()).unwrap();
+            });
+            rx.recv_timeout(Duration::from_secs(5)).expect("the key was released by the panic");
+        });
+    }
 }
 
 fn compute_blob_key_for(dxil: &[u8], rs: usize, flags: i32, node_mask: u32) -> (u64, usize, i32) {

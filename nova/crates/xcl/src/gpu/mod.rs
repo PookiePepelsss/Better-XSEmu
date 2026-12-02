@@ -11,6 +11,7 @@ pub mod effects;
 pub(crate) mod fence;
 pub mod pack;
 pub mod rdna2;
+pub mod rebar;
 pub mod recomp;
 mod rdna2_scan;
 mod rdna2_spec;

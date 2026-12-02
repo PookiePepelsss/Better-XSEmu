@@ -213,7 +213,7 @@ struct Uploader {
     fence: ID3D12Fence,
     value: u64,
     /// (buffer, its mapped bytes, capacity)
-    staging: Option<(ID3D12Resource, *mut u8, u64)>,
+    staging: Option<(ID3D12Resource, *mut u8, u64, super::rebar::Placed)>,
 }
 
 // D3D12 objects are free-threaded; the mapped pointer is only used by the holder of the uploader
@@ -247,7 +247,7 @@ impl Uploader {
 
     /// An upload buffer of at least `bytes`, mapped: the one kept, or a bigger one.
     unsafe fn staging(&mut self, dev: &ID3D12Device, bytes: u64) -> Result<(ID3D12Resource, *mut u8), String> {
-        if let Some((b, p, cap)) = &self.staging {
+        if let Some((b, p, cap, _)) = &self.staging {
             if *cap >= bytes {
                 return Ok((b.clone(), *p));
             }
@@ -256,10 +256,11 @@ impl Uploader {
         // A cached uploader has passed its last copy fence. Return this reference before
         // acquiring the replacement so the growth path does not keep two buffers itself.
         drop(self.staging.take());
-        let b = buffer(dev, cap)?;
+        // the kept buffer, in video memory behind a resizable BAR when the budget has room (`rebar`)
+        let (b, placed) = super::rebar::upload_buffer(dev, &buffer_desc(cap), super::rebar::Class::Textures).map_err(|x| format!("texture upload buffer: {x}"))?;
         let mut p = std::ptr::null_mut();
         b.Map(0, None, Some(&mut p)).map_err(err)?;
-        self.staging = Some((b.clone(), p as *mut u8, cap));
+        self.staging = Some((b.clone(), p as *mut u8, cap, placed));
         Ok((b, p as *mut u8))
     }
 }
@@ -612,8 +613,8 @@ pub(crate) fn drop_after_wait<T>(objects: T, waited: Result<(), String>) -> Resu
     waited
 }
 
-unsafe fn buffer(dev: &ID3D12Device, size: u64) -> Result<ID3D12Resource, String> {
-    let rd = D3D12_RESOURCE_DESC {
+fn buffer_desc(size: u64) -> D3D12_RESOURCE_DESC {
+    D3D12_RESOURCE_DESC {
         Dimension: D3D12_RESOURCE_DIMENSION_BUFFER,
         Width: size.max(256),
         Height: 1,
@@ -622,7 +623,11 @@ unsafe fn buffer(dev: &ID3D12Device, size: u64) -> Result<ID3D12Resource, String
         SampleDesc: windows::Win32::Graphics::Dxgi::Common::DXGI_SAMPLE_DESC { Count: 1, Quality: 0 },
         Layout: D3D12_TEXTURE_LAYOUT_ROW_MAJOR,
         ..Default::default()
-    };
+    }
+}
+
+unsafe fn buffer(dev: &ID3D12Device, size: u64) -> Result<ID3D12Resource, String> {
+    let rd = buffer_desc(size);
     let mut r: Option<ID3D12Resource> = None;
     dev.CreateCommittedResource(&D3D12_HEAP_PROPERTIES { Type: D3D12_HEAP_TYPE_UPLOAD, ..Default::default() }, D3D12_HEAP_FLAG_NONE, &rd, D3D12_RESOURCE_STATE_GENERIC_READ, None, &mut r)
         .map_err(|x| format!("texture upload buffer: {x}"))?;

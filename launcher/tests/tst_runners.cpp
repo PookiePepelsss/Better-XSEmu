@@ -245,7 +245,10 @@ void TestRunners::curatedList()
         QVERIFY2(r.isPinned() || r.shipsWithLauncher(), qPrintable(r.id));
     }
     // the warm-up's progress also comes from the file `warm` adds each made pipeline to
-    QVERIFY(list.first().precache.isEmpty()); // XCL's pre-cache needs each title's shader pack, so it declares none
+    // XCL Nova's warm-up: the title's shaders compiled from its folder, then the pipelines runs used
+    QCOMPARE(list.first().precache.size(), 2);
+    QCOMPARE(list.first().precache.first().args, (QStringList{QStringLiteral("shaders"), QStringLiteral("{gameDir}"), QStringLiteral("--precompile")}));
+    QCOMPARE(list.first().precache.last().args.first(), QStringLiteral("pso-precompile"));
 
     // KytyPS5 runs PS5 games only, from its release zip, with `--game <folder>`
     const RunnerSpec* k = Runners::find(QString::fromLatin1(Runners::KytyPS5));

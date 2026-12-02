@@ -568,8 +568,8 @@ void FirstLaunchPage::refreshFolders()
 QWidget* FirstLaunchPage::buildRunners()
 {
     QVBoxLayout* c = nullptr;
-    QWidget* page = stepPage(RunnerStep, QStringLiteral("Choose a runner"),
-                             QStringLiteral("A runner is the emulator that opens the game. This choice applies only to the game below."), &c);
+    QWidget* page = stepPage(RunnerStep, QStringLiteral("Runner"),
+                             QStringLiteral("XCL Nova is built in and ready. Pick another runner only if a game needs it; the choice applies to the game below."), &c);
     auto* gameRow = new QHBoxLayout;
     auto* gameLabel = new Label(QStringLiteral("Game"), Label::Style::SmallStrong);
     m_runnerGame = new SettingsKit::Dropdown;
@@ -678,7 +678,7 @@ void FirstLaunchPage::refreshRunners()
     else if (!hasGame)
         m_runnerContext->setText(QStringLiteral("No game detected. Go back to add a folder, or choose a runner later from Game details."));
     else if (!m_s.hardware.ready())
-        m_runnerContext->setText(QStringLiteral("Detecting your GPU… XCL Nova is selected for now unless you choose another runner."));
+        m_runnerContext->setText(QStringLiteral("XCL Nova is selected. You can change it for any game later from Game details."));
     else
         m_runnerContext->setText(rec.reason);
     m_runnerGame->setEnabled(hasGame && !pending && !scanning);

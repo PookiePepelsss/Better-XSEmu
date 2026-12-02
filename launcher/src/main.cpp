@@ -217,6 +217,27 @@ int main(int argc, char** argv)
     // author published since. One request per installed runner, cached; nothing is installed by it.
     if (services.settings.checkForUpdates() && services.settings.firstLaunchDone())
         QTimer::singleShot(8000, &services.runners, [&services] { services.runners.checkForUpdates(); });
+#ifdef Q_OS_WIN
+    // While a game runs, the launcher's own work (art, cache scans, update checks) drops below normal
+    // priority so it never takes a core from the game. Lowered a few seconds after the start: a process
+    // starts in its parent's priority class, and the game must not inherit the lowered one.
+    auto* yieldTimer = new QTimer(&app);
+    yieldTimer->setSingleShot(true);
+    yieldTimer->setInterval(5000);
+    QObject::connect(yieldTimer, &QTimer::timeout, &app, [&services] {
+        if (services.emulator.isActive())
+            SetPriorityClass(GetCurrentProcess(), BELOW_NORMAL_PRIORITY_CLASS);
+    });
+    QObject::connect(&services.emulator, &EmulatorController::stateChanged, &app, [&services, yieldTimer] {
+        if (services.emulator.isActive()) {
+            if (!yieldTimer->isActive() && GetPriorityClass(GetCurrentProcess()) != BELOW_NORMAL_PRIORITY_CLASS)
+                yieldTimer->start();
+        } else {
+            yieldTimer->stop();
+            SetPriorityClass(GetCurrentProcess(), NORMAL_PRIORITY_CLASS);
+        }
+    });
+#endif
     // The launcher's files are staged and its updater script runs: quit so it can replace them.
     QObject::connect(&services.updates, &UpdateService::launcherUpdateReady, &app, &QCoreApplication::quit);
     return QApplication::exec();

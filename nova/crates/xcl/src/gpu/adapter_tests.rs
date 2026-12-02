@@ -1,4 +1,4 @@
-use super::{select_indices, Selector};
+use super::{device_order, select_indices, Selector};
 
 #[test]
 fn selector_parsing() {
@@ -52,4 +52,13 @@ fn numeric_selector_falls_back_to_model_token_when_out_of_range() {
     assert!(select_indices(&two, &Selector::parse("208")).is_empty());
     assert!(select_indices(&two, &Selector::parse("80")).is_empty());
     assert_eq!(select_indices(&two, &Selector::parse("2080")), vec![0]);
+}
+
+#[test]
+fn device_order_falls_back_to_every_adapter_when_none_matches() {
+    let gpus = ["NVIDIA GeForce RTX 4060 Ti", "NVIDIA GeForce RTX 4070"];
+    assert_eq!(device_order(&gpus, &Selector::parse("radeon")), vec![0, 1]);
+    assert_eq!(device_order(&gpus, &Selector::parse("4070")), vec![1]);
+    assert_eq!(device_order(&gpus, &Selector::Auto), vec![0, 1]);
+    assert!(device_order(&gpus, &Selector::Warp).is_empty());
 }

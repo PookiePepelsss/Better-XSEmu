@@ -20,6 +20,7 @@
 //! (`view_want`); what the lists write there is read back to its CPU view, and the CPU reads its
 //! values there (`cpu_at`): the CPU cannot touch the GPU view.
 
+use super::heap_bindings::HeapBindings;
 use std::collections::{BTreeMap, HashMap, HashSet};
 use std::ffi::c_void;
 use std::mem::{transmute_copy, ManuallyDrop};
@@ -1429,6 +1430,21 @@ struct QueueInfo {
 }
 
 static LISTS: Mutex<Option<HashMap<usize, ListState>>> = Mutex::new(None);
+/// Closed standbys from `reserve_closed_segment` → the private allocator their empty recording is
+/// on, kept while the list may be submitted with it. Not in `LISTS`: the allocator's last Release
+/// takes `LISTS` (`on_allocator_release`), so it is always dropped with no lock held.
+static STANDBY_ALLOCS: Mutex<Option<HashMap<usize, ID3D12CommandAllocator>>> = Mutex::new(None);
+
+/// Forget `list`'s standby allocator (its recording is gone, or so is the list). `in_flight`: the
+/// GPU may still run that recording, so the allocator is leaked rather than released.
+fn drop_standby_alloc(list: usize) {
+    let a = STANDBY_ALLOCS.lock().unwrap().as_mut().and_then(|m| m.remove(&list));
+    if let Some(a) = a {
+        if unsafe { super::alloc_pool::allocator_in_flight(a.as_raw() as usize) } {
+            std::mem::forget(a);
+        }
+    }
+}
 static POISONED_EVER: AtomicBool = AtomicBool::new(false);
 
 /// `f` with what is kept of every list.
@@ -1865,6 +1881,7 @@ pub(super) fn on_release(list: usize) {
     release_copy_scratch(list);
     super::real::dispatch_chain::list_reset(list);
     super::lut3d::list_reset(list);
+    drop_standby_alloc(list);
     let old = LISTS.lock().unwrap().as_mut().and_then(|m| m.remove(&list));
     if let Some(old) = old {
         if old.has_sparse() {
@@ -4802,8 +4819,16 @@ unsafe fn reserve_closed_segment(
     let close_is_hooked = false;
     if !close_is_hooked {
         if let Some(made) = real::create_closed_pc_command_list(dev.as_raw(), ty) {
-            note_reserved_closed(made as usize, ty);
-            return Some(made);
+            // A list from CreateCommandList1 that was never recorded is not executable: submitting
+            // it removes the device (DXGI_ERROR_INVALID_CALL). The failed-split route submits this
+            // standby, so record it empty once on a private allocator first.
+            if let Some(alloc) = record_empty_closed(wrapper, dev, made, ty) {
+                note_reserved_closed(made as usize, ty);
+                let old = STANDBY_ALLOCS.lock().unwrap().get_or_insert_with(HashMap::new).insert(made as usize, alloc);
+                drop(old);
+                return Some(made);
+            }
+            pc::<unsafe extern "system" fn(*mut c_void) -> u32>(made, 2)(made);
         }
     }
     let temp: ID3D12CommandAllocator = dev.CreateCommandAllocator(ty).ok()?;
@@ -4825,6 +4850,27 @@ unsafe fn reserve_closed_segment(
     }
 }
 
+/// Reset `made` (closed, never recorded) on a private allocator and Close it with nothing recorded,
+/// so that it can be submitted. Returns that allocator, which must outlive the recording.
+unsafe fn record_empty_closed(wrapper: *mut c_void, dev: &ID3D12Device, made: *mut c_void, ty: D3D12_COMMAND_LIST_TYPE) -> Option<ID3D12CommandAllocator> {
+    let Ok(temp) = dev.CreateCommandAllocator::<ID3D12CommandAllocator>(ty) else {
+        return None;
+    };
+    if !real::is_adopted(temp.as_raw()) {
+        real::adopt(temp.as_raw(), real::Kind::CommandAllocator);
+    }
+    let ext = *(made as *const usize);
+    // The standby can be submitted, so its recording must keep the allocator's completion marks.
+    let reset = super::alloc_pool::reset_list(made as usize, temp.as_raw() as usize, ty.0, |pc_alloc| {
+        pc::<unsafe extern "system" fn(*mut c_void, usize, usize) -> i32>(made, PC_RESET)(made, pc_alloc, 0)
+    });
+    // (the PC Reset may put the runtime's vtable back: restore ours before the Close)
+    real::preserve_vtable(made, ext);
+    let ok = reset >= 0 && segment_close(wrapper, made) >= 0;
+    real::preserve_vtable(made, ext);
+    ok.then_some(temp)
+}
+
 /// A closed standby must not look recordable if its Reset as the continuation later fails.
 fn note_reserved_closed(list: usize, ty: D3D12_COMMAND_LIST_TYPE) {
     clear_segment_state(list);
@@ -4841,6 +4887,8 @@ unsafe fn reset_reserved_segment(list: *mut c_void, alloc: usize, ty: D3D12_COMM
     });
     real::preserve_vtable(list, ext);
     if hr >= 0 {
+        // (it records on the title's allocator now, not on its standby one)
+        drop_standby_alloc(list as usize);
         reset_copy_scratch(list);
         true
     } else {
@@ -6009,9 +6057,9 @@ unsafe fn ensure_global_sampler_heap() -> Option<ID3D12DescriptorHeap> {
 /// Build the default PC descriptor heap list to bind when a command list is missing a required
 /// shader-visible view heap (`heap_windows`) or sampler heap (`SAMPLER_HEAP_DIRECTLY_INDEXED`).
 /// Returns `Some((heaps, has_sampler_heap))` when `SetDescriptorHeaps` must be updated.
-fn default_bound_heaps(view: Option<usize>, sampler: Option<usize>, current: &[usize], has_sampler: bool) -> Option<(Vec<usize>, bool)> {
+fn default_bound_heaps(view: Option<usize>, sampler: Option<usize>, current: &[usize], has_sampler: bool) -> Option<(HeapBindings<usize>, bool)> {
     if current.is_empty() {
-        let mut out = Vec::with_capacity(2);
+        let mut out = HeapBindings::default();
         if let Some(v) = view {
             out.push(v);
         }
@@ -6023,10 +6071,10 @@ fn default_bound_heaps(view: Option<usize>, sampler: Option<usize>, current: &[u
     if current.len() == 1 {
         if !has_sampler {
             if let Some(s) = sampler {
-                return Some((vec![current[0], s], true));
+                return Some((HeapBindings::from_iter([current[0], s]), true));
             }
         } else if let Some(v) = view {
-            return Some((vec![v, current[0]], true));
+            return Some((HeapBindings::from_iter([v, current[0]]), true));
         }
     }
     None
@@ -6037,11 +6085,11 @@ fn default_bound_heaps(view: Option<usize>, sampler: Option<usize>, current: &[u
 /// (a console descriptor table may be copied via raw CPU memcpy from any heap); heaps that
 /// kept their own shader-visible PC heap bind themselves for their local indices. Heaps whose
 /// own PC backing was downgraded to CPU-only cannot be bound directly.
-pub(super) unsafe fn pc_heaps_with_shared(n: u32, heaps: *const usize) -> (Vec<Option<ID3D12DescriptorHeap>>, bool) {
+pub(super) unsafe fn pc_heaps_with_shared(n: u32, heaps: *const usize) -> (HeapBindings<Option<ID3D12DescriptorHeap>>, bool) {
     let mut view_heap = super::console_heap::global_heap();
     let shared_view = view_heap.as_ref().map(|heap| heap.as_raw() as usize);
     let mut sampler_heap = ensure_global_sampler_heap();
-    let mut out = Vec::new();
+    let mut out = HeapBindings::default();
     for k in 0..n as usize {
         let p = *heaps.add(k) as *mut c_void;
         if p.is_null() || super::console_heap::in_global(p as usize) || super::console_heap::in_global_sampler(p as usize) {
@@ -6062,8 +6110,8 @@ pub(super) unsafe fn pc_heaps_with_shared(n: u32, heaps: *const usize) -> (Vec<O
         }
     }
     let uses_shared_view = shared_view.is_some_and(|shared| view_heap.as_ref().is_some_and(|heap| heap.as_raw() as usize == shared));
-    out.extend(view_heap.map(Some));
-    out.extend(sampler_heap.map(Some));
+    if let Some(h) = view_heap { out.push(Some(h)); }
+    if let Some(h) = sampler_heap { out.push(Some(h)); }
     (out, uses_shared_view)
 }
 
@@ -6083,11 +6131,12 @@ pub(super) unsafe fn ensure_view_heap(this: *mut c_void) -> bool {
     if view_raw.is_none() && sampler_raw.is_none() {
         return false;
     }
-    let mut to_bind: Option<Vec<usize>> = None;
+    let mut to_bind: Option<HeapBindings<usize>> = None;
     let mut shared_view_bound = false;
     with_bindings(this, |b| {
         if let Some((next, has_sampler)) = default_bound_heaps(view_raw, sampler_raw, &b.heaps, b.has_sampler_heap) {
-            b.heaps = next.clone();
+            b.heaps.clear();
+            b.heaps.extend_from_slice(&next);
             b.has_sampler_heap = has_sampler;
             b.shared_view_heap |= view_raw.is_some_and(|view| next.contains(&view));
             to_bind = Some(next);
@@ -6137,10 +6186,10 @@ pub(super) unsafe extern "system" fn set_descriptor_heaps_x(this: *mut c_void, n
     }
     let (h, shared_view_heap) = pc_heaps_with_shared(n, heaps);
     let has_sampler = h.iter().any(|x| x.as_ref().is_some_and(|h| h.GetDesc().Type == D3D12_DESCRIPTOR_HEAP_TYPE_SAMPLER));
-    let raw: Vec<usize> = h.iter().map(|x| x.as_ref().map_or(0, |x| x.as_raw() as usize)).collect();
-    let kept = raw.clone();
+    let raw: HeapBindings<usize> = h.iter().map(|x| x.as_ref().map_or(0, |x| x.as_raw() as usize)).collect();
     with_bindings(this, |b| {
-        b.heaps = kept;
+        b.heaps.clear();
+        b.heaps.extend_from_slice(&raw);
         b.has_sampler_heap = has_sampler;
         b.shared_view_heap = shared_view_heap;
     });
@@ -7492,8 +7541,13 @@ mod tests {
         assert!(!gate.failed());
     }
 
+    /// Tests that sweep the process's retiring generations: a concurrent sweep may hold another
+    /// test's retired pin a moment after its batch has left the list.
+    static RETIRING_TESTS: std::sync::Mutex<()> = std::sync::Mutex::new(());
+
     #[test]
     fn receipted_title_submission_retires_the_exact_generation_on_completion() {
+        let _serial = RETIRING_TESTS.lock().unwrap_or_else(|e| e.into_inner());
         let standin = 0x7E57_B027usize;
         let vtable = Box::leak(Box::new([0usize, generation_add_ref as usize, generation_release as usize]));
         let native = Box::leak(Box::new(ReentrantGenerationPso {
@@ -7522,6 +7576,55 @@ mod tests {
         completed.store(1, Ordering::Release);
         super::super::pso_async::sweep_native_generations_for_test();
         assert_eq!(native.refs.load(Ordering::Relaxed), 0, "completed receipt retained its generation");
+    }
+
+    /// Stand-in `standin`'s one-shot generation pinned by an executed submission still in
+    /// flight; the title has not released the stand-in yet.
+    fn pinned_in_flight(standin: usize) -> (&'static ReentrantGenerationPso, &'static AtomicU64) {
+        let vtable = Box::leak(Box::new([0usize, generation_add_ref as usize, generation_release as usize]));
+        let native = Box::leak(Box::new(ReentrantGenerationPso {
+            vtable: vtable.as_ptr(), refs: AtomicUsize::new(1), release_outside_lists: std::ptr::null(),
+        }));
+        let raw = native as *mut ReentrantGenerationPso as usize;
+        super::super::pso_async::submit_lazy(standin, false, Box::new(move || raw), 0);
+        assert_eq!(super::super::pso_async::resolve_wait(standin), raw);
+        let resolution = super::super::pso_async::begin_pipeline_resolution(standin).unwrap();
+        let super::super::pso_async::PipelineChoice::Available { generation, .. } = resolution.resolve_for_emission()
+            else { panic!("completed one-shot generation unavailable") };
+        let (receipt, completed) = super::super::alloc_pool::submission_receipt_for_test(0, 1);
+        let executed = super::super::alloc_pool::ReceiptedSubmission::Executed(receipt);
+        assert!(finish_title_submission(executed, None, false, true, std::iter::once(&generation)));
+        (native, completed)
+    }
+
+    /// A later submission whose receipt is already complete still sweeps the batches before it:
+    /// otherwise a generation pinned by an in-flight submission stays pinned for good when every
+    /// submission after it has completed by the time it is retired.
+    #[test]
+    fn a_completed_later_submission_retires_earlier_generations() {
+        let _serial = RETIRING_TESTS.lock().unwrap_or_else(|e| e.into_inner());
+        let standin = 0x7E57_B029usize;
+        let (native, completed) = pinned_in_flight(standin);
+        super::super::pso_async::release(super::super::pso_async::released(standin));
+        assert_eq!(native.refs.load(Ordering::Relaxed), 1, "in-flight receipt released its generation");
+
+        completed.store(1, Ordering::Release);
+        let (later, _) = super::super::alloc_pool::submission_receipt_for_test(1, 1);
+        let later = super::super::alloc_pool::ReceiptedSubmission::Executed(later);
+        assert!(finish_title_submission(later, None, false, true, std::iter::empty()));
+        assert_eq!(native.refs.load(Ordering::Relaxed), 0, "a completed later submission left the generation pinned");
+    }
+
+    /// The title's last release of a stand-in whose pinning submission has completed releases
+    /// the real pipeline at once, with no later submission.
+    #[test]
+    fn releasing_a_standin_after_its_submission_completed_releases_the_pipeline() {
+        let _serial = RETIRING_TESTS.lock().unwrap_or_else(|e| e.into_inner());
+        let standin = 0x7E57_B02Ausize;
+        let (native, completed) = pinned_in_flight(standin);
+        completed.store(1, Ordering::Release);
+        super::super::pso_async::release(super::super::pso_async::released(standin));
+        assert_eq!(native.refs.load(Ordering::Relaxed), 0, "a completed submission kept the released pipeline");
     }
 
     #[test]
@@ -7938,6 +8041,74 @@ mod tests {
             let s = internal_waits_summary();
             assert!(!s.contains("test wait 7d1c"), "{s}");
         }
+    }
+
+    /// The closed standby the failed-split route submits must be executable: a list straight from
+    /// CreateCommandList1 was never recorded and removes the device when submitted.
+    #[test]
+    fn a_reserved_closed_standby_can_be_submitted() {
+        use windows::Win32::Graphics::Direct3D::D3D_FEATURE_LEVEL_11_0;
+
+        unsafe {
+            let mut dev: Option<ID3D12Device> = None;
+            if D3D12CreateDevice(None, D3D_FEATURE_LEVEL_11_0, &mut dev).is_err() {
+                crate::gpu::recomp::runner::skip_test("no GPU");
+                return;
+            }
+            let dev = dev.unwrap();
+            let ty = D3D12_COMMAND_LIST_TYPE_DIRECT;
+            let Some(standby) = reserve_closed_segment(0x5ba5_d000 as *mut c_void, &dev, ty) else {
+                crate::gpu::recomp::runner::skip_test("no ID3D12Device4");
+                return;
+            };
+            let list = ID3D12CommandList::from_raw_borrowed(&standby).unwrap();
+            let queue: ID3D12CommandQueue = dev.CreateCommandQueue(&D3D12_COMMAND_QUEUE_DESC { Type: ty, ..Default::default() }).unwrap();
+            queue.ExecuteCommandLists(&[Some(list.clone())]);
+            let fence: ID3D12Fence = dev.CreateFence(0, D3D12_FENCE_FLAG_NONE).unwrap();
+            queue.Signal(&fence, 1).unwrap();
+            let t = std::time::Instant::now();
+            while fence.GetCompletedValue() < 1 && t.elapsed().as_secs() < 5 && dev.GetDeviceRemovedReason().is_ok() {
+                std::thread::yield_now();
+            }
+            assert!(dev.GetDeviceRemovedReason().is_ok(), "submitting the standby removed the device: {:?}", dev.GetDeviceRemovedReason());
+            assert!(fence.GetCompletedValue() >= 1);
+        }
+    }
+
+    #[test]
+    fn private_standby_recording_reaches_allocator_tracking() {
+        if !super::super::alloc_pool::enabled() {
+            crate::gpu::recomp::runner::skip_test("allocator tracking disabled");
+            return;
+        }
+        let dev = match crate::gpu::recomp::runner::device() {
+            Ok(device) => device,
+            Err(reason) => { crate::gpu::recomp::runner::skip_test(&reason); return; }
+        };
+        if dev.cast::<ID3D12Device4>().is_err() {
+            crate::gpu::recomp::runner::skip_test("no ID3D12Device4");
+            return;
+        }
+        let mut associations = Vec::new();
+        for ty in [D3D12_COMMAND_LIST_TYPE_DIRECT, D3D12_COMMAND_LIST_TYPE_COMPUTE, D3D12_COMMAND_LIST_TYPE_COPY] {
+            unsafe {
+                let list = reserve_closed_segment(0x5ba5_d000 as *mut c_void, &dev, ty).unwrap();
+                let private = STANDBY_ALLOCS.lock().unwrap().as_ref().and_then(|m| {
+                    m.get(&(list as usize)).map(|allocator| allocator.as_raw() as usize)
+                }).expect("closed standby has a private allocator");
+                let tracked = super::super::alloc_pool::recording_backing_for_test(list as usize);
+                let reservation = super::super::alloc_pool::begin_submit(&[list]).unwrap();
+                let list_pinned = super::super::alloc_pool::in_flight(list as usize);
+                let allocator_pinned = super::super::alloc_pool::allocator_in_flight(private);
+                drop(reservation);
+                let allocator_idle = !super::super::alloc_pool::allocator_in_flight(private);
+                println!("STANDBY_ASSOC queue={} tracked={} list_pinned={list_pinned} allocator_pinned={allocator_pinned} idle_after_cancel={allocator_idle}",
+                    ty.0, tracked == Some(private));
+                drop(ID3D12GraphicsCommandList::from_raw(list));
+                associations.push(tracked == Some(private) && list_pinned && allocator_pinned && allocator_idle);
+            }
+        }
+        assert_eq!(associations, [true; 3], "every closed standby needs a tracked allocator");
     }
 
     #[test]
@@ -12266,16 +12437,16 @@ mod tests {
 
     #[test]
     fn default_bound_heaps_always_includes_sampler_heap_when_available() {
-        assert_eq!(default_bound_heaps(Some(0x10), Some(0x20), &[], false), Some((vec![0x10, 0x20], true)));
-        assert_eq!(default_bound_heaps(None, Some(0x20), &[], false), Some((vec![0x20], true)));
-        assert_eq!(default_bound_heaps(Some(0x10), None, &[], false), Some((vec![0x10], false)));
+        assert_eq!(default_bound_heaps(Some(0x10), Some(0x20), &[], false), Some((HeapBindings::from_iter([0x10, 0x20]), true)));
+        assert_eq!(default_bound_heaps(None, Some(0x20), &[], false), Some((HeapBindings::from_iter([0x20]), true)));
+        assert_eq!(default_bound_heaps(Some(0x10), None, &[], false), Some((HeapBindings::from_iter([0x10]), false)));
         // Shared view heap bound alone -> append shared sampler heap
-        assert_eq!(default_bound_heaps(Some(0x10), Some(0x20), &[0x10], false), Some((vec![0x10, 0x20], true)));
+        assert_eq!(default_bound_heaps(Some(0x10), Some(0x20), &[0x10], false), Some((HeapBindings::from_iter([0x10, 0x20]), true)));
         // Non-global view heap bound alone, or heap_windows() == false (view == None) -> still append shared sampler heap
-        assert_eq!(default_bound_heaps(Some(0x10), Some(0x20), &[0x77], false), Some((vec![0x77, 0x20], true)));
-        assert_eq!(default_bound_heaps(None, Some(0x20), &[0x77], false), Some((vec![0x77, 0x20], true)));
+        assert_eq!(default_bound_heaps(Some(0x10), Some(0x20), &[0x77], false), Some((HeapBindings::from_iter([0x77, 0x20]), true)));
+        assert_eq!(default_bound_heaps(None, Some(0x20), &[0x77], false), Some((HeapBindings::from_iter([0x77, 0x20]), true)));
         // Sampler heap bound alone when heap_windows() needs the shared view heap -> prepend view heap
-        assert_eq!(default_bound_heaps(Some(0x10), Some(0x20), &[0x99], true), Some((vec![0x10, 0x99], true)));
+        assert_eq!(default_bound_heaps(Some(0x10), Some(0x20), &[0x99], true), Some((HeapBindings::from_iter([0x10, 0x99]), true)));
         assert_eq!(default_bound_heaps(None, Some(0x20), &[0x99], true), None);
         // Both heaps already bound -> no-op
         assert_eq!(default_bound_heaps(Some(0x10), Some(0x20), &[0x10, 0x20], true), None);
