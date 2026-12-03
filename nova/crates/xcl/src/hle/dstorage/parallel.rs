@@ -256,6 +256,13 @@ impl Drop for DecompressPool {
 // an isolated test pool, shuts down and joins its workers on the last drop.
 static DECOMPRESS_POOL: OnceLock<Option<Arc<DecompressPool>>> = OnceLock::new();
 
+/// Whether file-backed zlib requests are decoded by the shared pool: yes unless
+/// `XCL_DSTORAGE_PARALLEL_DECOMPRESS` is `0` or `false`. Each queue thread decoding its requests
+/// one at a time leaves the other cores idle while a title streams its world in.
+fn parallel_enabled(value: Option<&str>) -> bool {
+    !value.is_some_and(|value| value == "0" || value.eq_ignore_ascii_case("false"))
+}
+
 pub(super) fn pool_for(queue: &QueueInner) -> Option<Arc<DecompressPool>> {
     if queue.source_memory {
         return None;
@@ -265,7 +272,7 @@ pub(super) fn pool_for(queue: &QueueInner) -> Option<Arc<DecompressPool>> {
         return pool.clone();
     }
     DECOMPRESS_POOL.get_or_init(|| {
-        if !std::env::var("XCL_DSTORAGE_PARALLEL_DECOMPRESS").is_ok_and(|value| value == "1" || value.eq_ignore_ascii_case("true")) {
+        if !parallel_enabled(std::env::var("XCL_DSTORAGE_PARALLEL_DECOMPRESS").ok().as_deref()) {
             return None;
         }
         let workers = std::env::var("XCL_DSTORAGE_WORKERS").ok().and_then(|value| value.parse().ok()).unwrap_or(4).clamp(1, 16);

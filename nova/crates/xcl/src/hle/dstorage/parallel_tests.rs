@@ -284,6 +284,15 @@ fn completion_event() -> OwnedHandle {
 }
 
 #[test]
+fn parallel_decompression_is_on_unless_turned_off() {
+    assert!(parallel_enabled(None));
+    assert!(parallel_enabled(Some("1")));
+    assert!(parallel_enabled(Some("true")));
+    assert!(!parallel_enabled(Some("0")));
+    assert!(!parallel_enabled(Some("FALSE")));
+}
+
+#[test]
 fn completion_event_auto_submits_a_half_full_sequential_queue() {
     with_deadline(|| {
         let payload = vec![0x7b; 48 * 1024];
