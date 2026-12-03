@@ -851,6 +851,33 @@ pub fn wait_for_memory(wanted: &Wanted) -> MemorySlot {
     MemorySlot
 }
 
+/// Records and driver builds of a warm-up with no title running (`wait_for_ram`).
+static RAM_GATE: MemoryGate = MemoryGate::new();
+
+/// The RAM a warm-up leaves to the rest of the PC: a fifth, at least 4 GB.
+pub fn ram_reserve(total: u64) -> u64 {
+    (total / 5).max(4 << 30)
+}
+
+/// A warm-up job let in by `wait_for_ram`, until it is dropped.
+pub struct RamSlot;
+
+impl Drop for RamSlot {
+    fn drop(&mut self) {
+        RAM_GATE.release();
+    }
+}
+
+/// Before a warm-up job: waits until the RAM left covers the reserve and 1 GB for every job already
+/// running; one job always goes on. `wait_for_memory` counts commit, which the page file is part
+/// of, so on its own a warm-up fills the RAM and pages to the disk.
+pub fn wait_for_ram() -> RamSlot {
+    let reserve = ram_reserve(crate::host::system_ram().1);
+    let unwanted: Wanted = Box::new(|| false);
+    RAM_GATE.wait_with(reserve, || Some(crate::host::system_ram().0), std::time::Duration::MAX, &unwanted);
+    RamSlot
+}
+
 /// DXC workers (`compile_threads`, each with its own compiler and a `DXC_STACK` stack), started
 /// on first use; callers wait for their job.
 fn pool() -> &'static Arc<CompileQueue> {
@@ -2440,6 +2467,20 @@ mod memory_gate_tests {
         let peak = max_active.load(Ordering::SeqCst);
         assert!(peak <= WANTED_AT_ONCE, "peak concurrent slots {peak} exceeded WANTED_AT_ONCE ({WANTED_AT_ONCE})");
         assert_eq!(gate.working.load(Ordering::SeqCst), 0);
+    }
+
+    #[test]
+    fn warm_up_jobs_leave_the_ram_reserve_and_one_always_runs() {
+        const GIB: u64 = 1 << 30;
+        assert_eq!(ram_reserve(8 * GIB), 4 * GIB);
+        assert_eq!(ram_reserve(40 * GIB), 8 * GIB);
+        let wanted: Wanted = Box::new(|| false);
+        let admitted = |free: u64| {
+            let gate = MemoryGate::new();
+            (0..16).filter(|_| gate.try_admit(ram_reserve(40 * GIB), || Some(free), false, &wanted)).count()
+        };
+        assert_eq!(admitted(12 * GIB), 5); // 8 GB kept, room for 4 more besides the first
+        assert_eq!(admitted(GIB), 1);
     }
 
     #[test]

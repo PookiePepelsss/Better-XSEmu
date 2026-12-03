@@ -3157,7 +3157,10 @@ fn make_pipelines(pipelines: &Pipelines, mut jobs: Vec<PipelineJob>) {
     order_pipeline_jobs(&mut jobs);
     let used = jobs.iter().filter(|job| job.used).count();
     println!("pipelines: {} compute programs ({used} used earlier: first), {} driver compiles at once", jobs.len(), pipelines.most);
-    run_pipeline_jobs(jobs, pipelines.most, |job| pipelines.make_selected(&job.compiled, job.prewarm_indirect, None));
+    run_pipeline_jobs(jobs, pipelines.most, |job| {
+        let _ram = recomp::dxc::wait_for_ram();
+        pipelines.make_selected(&job.compiled, job.prewarm_indirect, None)
+    });
 }
 
 fn run_pipeline_jobs<T: Send>(jobs: Vec<T>, workers: usize, build: impl Fn(&T) + Sync) {
@@ -3525,7 +3528,7 @@ const WORKER_RAMP: std::time::Duration = std::time::Duration::from_secs(3);
 /// while one more worker's memory still leaves a fifth of the RAM (at least 4 GB) and 8 GB of
 /// commit to the rest of the PC. Unknown figures (0) start nothing past the first.
 fn may_start_worker(running: usize, ram_free: u64, ram_total: u64, commit_left: u64) -> bool {
-    let ram_reserve = (ram_total / 5).max(4 << 30);
+    let ram_reserve = recomp::dxc::ram_reserve(ram_total);
     running == 0 || (ram_free >= ram_reserve + WORKER_BYTES && commit_left >= WORKER_COMMIT_RESERVE + WORKER_BYTES)
 }
 
@@ -4215,6 +4218,7 @@ fn precompile(input: &Input, limit: usize, windows: u32, split: Option<bool>, on
                 if slice.is_some_and(|(part, count)| i % count != part) {
                     continue;
                 }
+                let _ram = startup.is_none().then(recomp::dxc::wait_for_ram);
                 let record_done = || {
                     let d = done.fetch_add(1, Ordering::Relaxed) + 1;
                     if let Some(p) = startup { p.done.fetch_add(1, Ordering::Relaxed); }

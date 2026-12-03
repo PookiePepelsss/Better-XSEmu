@@ -31,6 +31,7 @@ Imported from upstream `main` at
 | — | `xcl shaders` opts out of EcoQoS execution-speed throttling, so hybrid CPUs keep it off the E-cores only. Carried from upstream PR [#2777](https://github.com/xcl-dev/xcl/pull/2777), merged by hand. | `crates/xcl/src/shaders.rs` |
 | — | The direct-DXIL optimizer's value numbering, CFG walks and hoisting allocate less. Carried from upstream PR [#3646](https://github.com/xcl-dev/xcl/pull/3646); its `dispatch_plan` hunk is absent from this base. | `crates/xcl/src/gpu/dxil/` |
 | — | Shader preparation workers adapt to the PC: the work is cut into slices (logical processors less two, at most 32), and each worker starts only once the last has had 3 s to grow and one more still leaves a fifth of the RAM (at least 4 GB) and 8 GB of commit to the rest of the system. They run below normal priority. `XCL_PREPARE_WORKERS` still sets the slices. | `crates/xcl/src/shaders.rs`, `crates/xcl/src/host.rs` |
+| — | `xcl shaders --precompile` and `pso-precompile` start each job only while the free RAM covers a fifth of the RAM (at least 4 GB) plus 1 GB per running job; one job always runs. Commit alone counts the page file. | `crates/xcl/src/gpu/recomp/dxc.rs`, `crates/xcl/src/shaders.rs` |
 | — | The shipped `XCLNova.exe` is built with `--profile dist`: fat LTO and one codegen unit. | `Cargo.toml` |
 
 Each change has a unit test beside it.
