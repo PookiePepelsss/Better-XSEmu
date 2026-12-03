@@ -22,6 +22,19 @@ pub fn system_commit() -> (u64, u64) {
     }
 }
 
+/// Physical memory available and in all, in bytes. (0, 0): not known.
+pub fn system_ram() -> (u64, u64) {
+    use windows_sys::Win32::System::ProcessStatus::{K32GetPerformanceInfo, PERFORMANCE_INFORMATION};
+    unsafe {
+        let mut p: PERFORMANCE_INFORMATION = std::mem::zeroed();
+        p.cb = std::mem::size_of_val(&p) as u32;
+        if K32GetPerformanceInfo(&mut p, p.cb) == 0 {
+            return (0, 0);
+        }
+        (p.PhysicalAvailable as u64 * p.PageSize as u64, p.PhysicalTotal as u64 * p.PageSize as u64)
+    }
+}
+
 /// Whether commit left over (`limit - commit`) is logged as low: under `LOW_COMMIT` the first
 /// time, then each time it is half of what was logged last.
 fn low_commit_logged(left: u64, last: u64) -> bool {

@@ -11,3 +11,10 @@ license = "GPL-3.0-or-later"
 # resolved to functions, files, and lines without a separate diagnostic build.
 [profile.release]
 debug = 2
+
+# The XCLNova.exe the launcher ships: the whole program optimised as one unit, so the runtime's
+# per-frame calls inline across modules. `--profile dist`; tests keep the faster release build.
+[profile.dist]
+inherits = "release"
+lto = "fat"
+codegen-units = 1

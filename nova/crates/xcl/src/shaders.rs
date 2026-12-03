@@ -3469,8 +3469,9 @@ impl ComputeCoverage<'_> {
 }
 
 /// `XCL_PREPARE_WORKERS`: the processes that build a pack's compute pipelines before a title
-/// starts (1: in this process, as before). Unset: half the logical processors (at most 16), and
-/// 4 GB each of the commit the system has left past 8 GB, so the PC stays usable while they run.
+/// starts (1: in this process, as before). Unset: the logical processors less two (at most 32),
+/// and 2 GB each of the commit the system has left past 8 GB. These are slices of the work: how
+/// many run at once follows the memory free while they run (`may_start_worker`).
 fn prepare_workers() -> usize {
     if let Some(n) = std::env::var("XCL_PREPARE_WORKERS").ok().and_then(|v| v.parse::<usize>().ok()) {
         return n.clamp(1, 32);
@@ -3488,7 +3489,22 @@ fn workers_for_commit(cores: usize, used: u64, limit: u64) -> usize {
 
 /// The workers for `cores` logical processors (threads, not cores) and `free_mb` of commit left.
 fn workers_for(cores: usize, free_mb: u64) -> usize {
-    (cores / 2).min(16).min((free_mb.saturating_sub(8192) / 4096) as usize).max(1)
+    cores.saturating_sub(2).min(32).min((free_mb.saturating_sub(8192) / 2048) as usize).max(1)
+}
+
+/// What one preparation worker grows to (measured: 1.4 to 1.9 GB on a retail pack).
+const WORKER_BYTES: u64 = 2 << 30;
+/// Commit always left to the rest of the system.
+const WORKER_COMMIT_RESERVE: u64 = 8 << 30;
+/// The time a started worker gets to grow before the next is judged against what is left.
+const WORKER_RAMP: std::time::Duration = std::time::Duration::from_secs(3);
+
+/// Whether another worker may start with `running` going: the first always does; another only
+/// while one more worker's memory still leaves a fifth of the RAM (at least 4 GB) and 8 GB of
+/// commit to the rest of the PC. Unknown figures (0) start nothing past the first.
+fn may_start_worker(running: usize, ram_free: u64, ram_total: u64, commit_left: u64) -> bool {
+    let ram_reserve = (ram_total / 5).max(4 << 30);
+    running == 0 || (ram_free >= ram_reserve + WORKER_BYTES && commit_left >= WORKER_COMMIT_RESERVE + WORKER_BYTES)
 }
 
 /// The record count of a builder's progress line (`  400/26503 (12 s)`).
@@ -3564,43 +3580,54 @@ fn in_workers(workers: usize, records: usize, progress: &LaunchPreparation, mut 
     progress.workers.store(workers, Ordering::Relaxed);
     let counts: Vec<AtomicUsize> = (0..workers).map(|_| AtomicUsize::new(0)).collect();
     let summaries: Vec<Mutex<String>> = (0..workers).map(|_| Mutex::new(String::new())).collect();
-    let mut children = Vec::new();
-    for i in 0..workers {
-        match command(i).spawn() {
-            Ok(child) => children.push((i, child)),
-            Err(e) => crate::xlog_warn!("Shader preparation: worker {i} did not start: {e}"),
-        }
-    }
-    let cancelled = std::thread::scope(|s| {
-        for (i, child) in children.iter_mut() {
-            let Some(err) = child.stderr.take() else { continue };
-            let (count, summary) = (&counts[*i], &summaries[*i]);
-            s.spawn(move || {
-                // (a builder ends its progress lines with a line feed; others pass by)
-                let mut r = std::io::BufReader::new(err);
-                let mut buf = Vec::new();
-                while r.read_until(b'\n', &mut buf).is_ok_and(|n| n > 0) {
-                    for part in String::from_utf8_lossy(&buf).split(['\r', '\n']) {
-                        if let Some(d) = progress_count(part) { count.store(d, Ordering::Relaxed); }
-                        if graphics_summary(part).is_some() { *summary.lock().unwrap() = part.to_string(); }
+    let mut children: Vec<(usize, std::process::Child)> = Vec::new();
+    let mut next = 0;
+    let mut last_start: Option<std::time::Instant> = None;
+    let mut start_failed = 0;
+    let cancelled = std::thread::scope(|s| loop {
+        // workers start one at a time, while the PC has memory for one more (`may_start_worker`)
+        let running = children.iter_mut().filter_map(|(_, c)| matches!(c.try_wait(), Ok(None)).then_some(())).count();
+        let ramped = last_start.is_none_or(|t| t.elapsed() >= WORKER_RAMP) || running == 0;
+        if next < workers && ramped && {
+            let ((ram_free, ram_total), (used, limit)) = (crate::host::system_ram(), crate::host::system_commit());
+            may_start_worker(running, ram_free, ram_total, limit.saturating_sub(used))
+        } {
+            let i = next;
+            next += 1;
+            last_start = Some(std::time::Instant::now());
+            match command(i).spawn() {
+                Ok(mut child) => {
+                    if let Some(err) = child.stderr.take() {
+                        let (count, summary) = (&counts[i], &summaries[i]);
+                        s.spawn(move || {
+                            // (a builder ends its progress lines with a line feed; others pass by)
+                            let mut r = std::io::BufReader::new(err);
+                            let mut buf = Vec::new();
+                            while r.read_until(b'\n', &mut buf).is_ok_and(|n| n > 0) {
+                                for part in String::from_utf8_lossy(&buf).split(['\r', '\n']) {
+                                    if let Some(d) = progress_count(part) { count.store(d, Ordering::Relaxed); }
+                                    if graphics_summary(part).is_some() { *summary.lock().unwrap() = part.to_string(); }
+                                }
+                                buf.clear();
+                            }
+                        });
                     }
-                    buf.clear();
+                    children.push((i, child));
                 }
-            });
-        }
-        loop {
-            // (a worker counts the records of its own slice)
-            let d: usize = counts.iter().map(|c| c.load(Ordering::Relaxed)).sum();
-            progress.done.store(d.min(records), Ordering::Relaxed);
-            if progress.cancel.load(Ordering::Relaxed) {
-                for (_, child) in children.iter_mut() { let _ = child.kill(); }
-                return true;
+                Err(e) => { start_failed += 1; crate::xlog_warn!("Shader preparation: worker {i} did not start: {e}"); }
             }
-            if children.iter_mut().all(|(_, child)| !matches!(child.try_wait(), Ok(None))) { return false; }
-            std::thread::sleep(std::time::Duration::from_millis(100));
         }
+        // (a worker counts the records of its own slice)
+        let d: usize = counts.iter().map(|c| c.load(Ordering::Relaxed)).sum();
+        progress.done.store(d.min(records), Ordering::Relaxed);
+        if progress.cancel.load(Ordering::Relaxed) {
+            for (_, child) in children.iter_mut() { let _ = child.kill(); }
+            break true;
+        }
+        if next == workers && children.iter_mut().all(|(_, child)| !matches!(child.try_wait(), Ok(None))) { break false; }
+        std::thread::sleep(std::time::Duration::from_millis(100));
     });
-    let mut failed = workers - children.len();
+    let mut failed = start_failed;
     for (i, child) in children.iter_mut() {
         match child.wait() {
             Ok(st) if st.success() => {}
@@ -4806,22 +4833,36 @@ mod tests {
     /// 3 GB of commit for each, and one where there is no room.
     #[test]
     fn preparation_workers_leave_two_processors_and_follow_the_commit_left() {
-        assert_eq!(workers_for(32, 100_000), 16);
-        assert_eq!(workers_for(8, 100_000), 4);
+        assert_eq!(workers_for(32, 100_000), 30);
+        assert_eq!(workers_for(8, 100_000), 6);
         assert_eq!(workers_for(32, 10_000), 1);
-        assert_eq!(workers_for(16, 20_000), 2);
+        assert_eq!(workers_for(16, 20_000), 5);
         assert_eq!(workers_for(2, 100_000), 1);
-        assert_eq!(workers_for(64, 1_000_000), 16);
+        assert_eq!(workers_for(64, 1_000_000), 32);
         assert_eq!(workers_for(32, 0), 1);
     }
 
+    /// Workers start while the PC has memory for one more: a 16 GB PC with 9 GB free takes a
+    /// second, one with 5 GB free does not; a 64 GB PC keeps 12.8 GB; the first always starts.
+    #[test]
+    fn workers_start_while_memory_is_left() {
+        const GIB: u64 = 1 << 30;
+        assert!(may_start_worker(0, 0, 0, 0));
+        assert!(may_start_worker(1, 9 * GIB, 16 * GIB, 20 * GIB));
+        assert!(!may_start_worker(1, 5 * GIB, 16 * GIB, 20 * GIB));
+        assert!(!may_start_worker(1, 9 * GIB, 16 * GIB, 9 * GIB));
+        assert!(!may_start_worker(4, 14 * GIB, 64 * GIB, 40 * GIB));
+        assert!(may_start_worker(4, 15 * GIB, 64 * GIB, 40 * GIB));
+        assert!(!may_start_worker(3, 0, 0, 0));
+    }
+
     /// The commit figures come in bytes: 6 GiB left on 16 logical processors is under the 8 GB
-    /// kept free, so one worker; 64 GiB gives half the processors; an unknown commit (0, 0) one.
+    /// kept free, so one slice; 64 GiB gives the processors less two; an unknown commit (0, 0) one.
     #[test]
     fn preparation_workers_take_the_commit_left_in_bytes() {
         const GIB: u64 = 1 << 30;
         assert_eq!(workers_for_commit(16, 10 * GIB, 16 * GIB), 1);
-        assert_eq!(workers_for_commit(16, 0, 64 * GIB), 8);
+        assert_eq!(workers_for_commit(16, 0, 64 * GIB), 14);
         assert_eq!(workers_for_commit(16, 0, 0), 1);
         assert_eq!(workers_for_commit(16, 20 * GIB, 16 * GIB), 1);
     }

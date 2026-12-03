@@ -25,6 +25,8 @@ Imported from upstream `main` at
 | [#3073](https://github.com/xcl-dev/xcl/issues/3073) | Resizable BAR: XCL's own upload buffers that the CPU only writes (the texture staging buffer, the sparse staging ring and its zero buffer) go to `GPU_UPLOAD` video memory while the adapter's budget has room, so the GPU reads them without crossing the bus. Ported from XSEmu's XCL fork (`crates/xcl/src/gpu/rebar.rs`). `XCL_REBAR=0` turns it off; `XCL_REBAR=sparse,textures` picks the kinds. | `crates/xcl/src/gpu/rebar.rs`, `gpu/texture.rs`, `hle/d3d12x/sparse.rs`, `hle/d3d12x/real.rs` |
 | [#3568](https://github.com/xcl-dev/xcl/issues/3568) | `XCL_UMA_DRIVER=mixed` ranges are fitted to the coherent window actually made: one cut off by the window's end is left out, and a CUSTOM tail under 256 MB joins the last range, instead of a crash before the first frame. | `crates/xcl/src/hle/d3d12x/uma_driver.rs` |
 | [#3441](https://github.com/xcl-dev/xcl/issues/3441) | Completed PSO generation pins are swept when nothing new is pinned, so released two-pass pipelines take their state with them. Carried from upstream PR [#3185](https://github.com/xcl-dev/xcl/pull/3185) by afpruivo at `0cd75eae`. | `crates/xcl/src/hle/d3d12x/list_x.rs`, `crates/xcl/src/hle/d3d12x/pso_async.rs` |
+| — | Shader preparation workers adapt to the PC: the work is cut into slices (logical processors less two, at most 32), and each worker starts only once the last has had 3 s to grow and one more still leaves a fifth of the RAM (at least 4 GB) and 8 GB of commit to the rest of the system. They run below normal priority. `XCL_PREPARE_WORKERS` still sets the slices. | `crates/xcl/src/shaders.rs`, `crates/xcl/src/host.rs` |
+| — | The shipped `XCLNova.exe` is built with `--profile dist`: fat LTO and one codegen unit. | `Cargo.toml` |
 
 Each change has a unit test beside it.
 
@@ -32,7 +34,7 @@ Each change has a unit test beside it.
 
 ```powershell
 cd nova
-cargo build --release --locked -p xcl --bin xcl    # target\release\xcl.exe, shipped as core\XCLNova.exe
+cargo build --profile dist --locked -p xcl --bin xcl   # target\dist\xcl.exe, shipped as core\XCLNova.exe (whole-program optimised)
 cargo test --release --locked -p xcl --lib
 ```
 
