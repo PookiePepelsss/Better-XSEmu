@@ -29,7 +29,6 @@
 #include "pages/SettingsPage.h"
 #include "pages/SavesPage.h"
 #include "widgets/Badge.h"
-#include "shell/FloatingBar.h"
 #include "shell/LaunchErrors.h"
 #include "shell/MainWindow.h"
 #include "widgets/SearchBox.h"
@@ -591,7 +590,7 @@ QStringList DevLever::states()
         QStringLiteral("runners-toolchains-rust-no-default"), QStringLiteral("runners-toolchains-msvc-missing"),
         QStringLiteral("runners-toolchains-msvc-no-sdk"),
         QStringLiteral("details-runs-with-picker"), QStringLiteral("details-run-profile"), QStringLiteral("details-artwork"), QStringLiteral("details-artwork-match"),
-        QStringLiteral("warmup-runner"), QStringLiteral("warmup-custom-runner"), QStringLiteral("library-runner-own-window"), QStringLiteral("library-runner-floating-bar"),
+        QStringLiteral("warmup-runner"), QStringLiteral("warmup-custom-runner"), QStringLiteral("library-runner-own-window"),
         QStringLiteral("warmup-runner-picker"), QStringLiteral("details-runs-with-victory"),
         QStringLiteral("share-settings"), QStringLiteral("share-defaults"), QStringLiteral("import-preview"), QStringLiteral("import-error"),
     };
@@ -728,8 +727,8 @@ void DevLever::apply(const Options& o, Services& s, MainWindow& w)
         w.libraryPage()->searchBox()->setText(coast.title());
     else if (st == QLatin1String("library-search-none"))
         w.libraryPage()->searchBox()->setText(QStringLiteral("racing"));
-    else if (st == QLatin1String("library-runner-own-window") || st == QLatin1String("library-runner-floating-bar")) {
-        // a third-party runner in its own window (it is never embedded): the library banner and the floating bar
+    else if (st == QLatin1String("library-runner-own-window")) {
+        // a third-party runner in its own window (it is never embedded): the library banner
         s.settings.setGameOverride(coast.titleId(), QStringLiteral("runner"), QStringLiteral("foxhound"));
         s.emulator.simulateForScreenshot(EmulatorController::State::Running, coast, {});
     } else if (st == QLatin1String("library-paused") || st == QLatin1String("library-stop-first"))
@@ -1271,13 +1270,6 @@ void DevLever::apply(const Options& o, Services& s, MainWindow& w)
         }
     }
 
-    if (st == QLatin1String("library-runner-floating-bar")) {
-        FloatingBar* bar = w.floatingBar();
-        bar->showForScreenshot();
-        if (!o.grab.isEmpty())
-            QTimer::singleShot(500, bar, [bar, path = o.grab] { grabAndQuit(*bar, path); });
-        return;
-    }
     if (st == QLatin1String("warmup-runner")) {
         // the real pre-cache: fake-xsemu stands in for Kelvaroq's precompile (check, then build)
         QString error;

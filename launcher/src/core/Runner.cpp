@@ -289,14 +289,10 @@ QList<RunnerSpec> build()
     xcl.install = RunnerSpec::Install::Bundled;
     xcl.executable = QStringLiteral("XCLNova.exe");
     xcl.launchArgs = {QStringLiteral("run"), QStringLiteral("{gameDir}")};
-    // its warm-up: every shader of the title's packs translated and compiled into the cache, then the
-    // pipelines earlier runs recorded; both read the game folder and print "done/total" lines
-    xcl.precache = {{{QStringLiteral("shaders"), QStringLiteral("{gameDir}"), QStringLiteral("--precompile")}, {}, false,
-                     RunnerSpec::PrecacheCancel::Kill, QStringLiteral("Compiling shaders")},
-                    {{QStringLiteral("pso-precompile"), QStringLiteral("{gameDir}"), QStringLiteral("--used")}, {}, false,
-                     RunnerSpec::PrecacheCancel::Kill, QStringLiteral("Building pipelines")}};
-    xcl.precacheMethod = QStringLiteral("XCLNova.exe shaders --precompile");
-    xcl.precacheNote = QStringLiteral("Compiles the game's shaders, then builds the pipelines earlier runs used. The first warm-up of a large game can take hours.");
+    xcl.options = {{QStringLiteral("skipPrepare"), QStringLiteral("Skip the built-in pre-cache"),
+                    QStringLiteral("Starts the game right away. Shaders are built while you play, so it can stutter at first."), false,
+                    {{QStringLiteral("XCL_PREPARE"), QStringLiteral("0")}}, {}, {}}};
+    // no warm-up steps: XCL Nova prepares a title's shaders itself when the game starts
     xcl.stop = RunnerSpec::Stop::CloseWindow;
     xcl.stopGraceMs = 10000;
     xcl.embed = RunnerSpec::Embed::Docked;

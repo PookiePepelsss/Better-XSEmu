@@ -509,7 +509,7 @@ void WarmupPage::refresh()
     const bool unsupported = runner && !runner->supportsPrecache() && !active;
     m_start->setEnabled(cannot.isEmpty() && !active && !unsupported);
     m_start->setText(active    ? (pr.runnerId.isEmpty() ? QStringLiteral("Warming up…") : QStringLiteral("Warming up…"))
-                     : unsupported ? QStringLiteral("Precaching unsupported")
+                     : unsupported ? QStringLiteral("No warm-up needed")
                                    : (runner ? QStringLiteral("Start warm-up") : QStringLiteral("Start warm-up")));
     m_start->setIconName(gameHolds ? QStringLiteral("lock") : QStringLiteral("bolt"));
     m_start->setToolTip(cannot);
@@ -528,7 +528,7 @@ void WarmupPage::refresh()
                                        : QStringLiteral("The emulator runs one process at a time.");
         m_bannerText->setText(holds + (pickedName.isEmpty() ? QStringLiteral(" Stop the game to warm up.") : QStringLiteral(" Stop the game to warm up %1.").arg(pickedName)));
     } else if (bannerShown) {
-        m_bannerTitle->setText(unsupported ? QStringLiteral("Precaching unsupported") : QStringLiteral("Warm-up can't start"));
+        m_bannerTitle->setText(unsupported ? QStringLiteral("No warm-up needed") : QStringLiteral("Warm-up can't start"));
         m_bannerText->setText(blocker);
     }
 

@@ -1,7 +1,7 @@
 // The in-game view end to end: MainWindow launches fake-xsemu through EmulatorController with
 // --host-hwnd and --control-pipe, and the test drives it with real clicks on the game bar and the
 // exit screens, plus the launcher's own F1/F3/F11/Esc keys. A third-party runner (fake-xsemu playing
-// a third-party runner) is never embedded: it keeps its own window and the floating bar follows it.
+// a third-party runner) is never embedded: it keeps its own window.
 #include "DevFixtures.h"
 #include "EmulatorController.h"
 #include "LaunchConfig.h"
@@ -9,7 +9,6 @@
 #include "Runner.h"
 #include "RunnerManager.h"
 #include "app/Services.h"
-#include "shell/FloatingBar.h"
 #include "shell/InGameView.h"
 #include "pages/FirstLaunchPage.h"
 #include "pages/GameDetailsPage.h"
@@ -205,13 +204,11 @@ void TestInGame::runnerKeepsItsOwnWindow()
     }
     QTRY_COMPARE_WITH_TIMEOUT(emu.state(), State::Running, 10000);
     QVERIFY(emu.gameWindow() != 0);
-    FloatingBar* bar = m_w->floatingBar();
-    QTRY_VERIFY_WITH_TIMEOUT(bar->isVisible(), 5000);
-    auto* stop = bar->findChild<QAbstractButton*>(QStringLiteral("floatingStop"));
-    QVERIFY(stop);
-    QTest::mouseClick(stop, Qt::LeftButton);
+    emu.stop();
     QTRY_COMPARE_WITH_TIMEOUT(emu.state(), State::Idle, 15000);
-    QTRY_VERIFY_WITH_TIMEOUT(!bar->isVisible(), 5000);
+    // it has never been warmed up, but it builds shaders while playing: Play never asks first
+    QVERIFY(emu.runnerFor(game).supportsPrecache());
+    QVERIFY(!LaunchErrors::shadersCold(*m_s, game));
 }
 
 void TestInGame::stopReturnsToLibrary()

@@ -383,17 +383,8 @@ void showNotEnoughRam(QWidget* window, const Game& game, const EmulatorControlle
 
 bool LaunchErrors::shadersCold(Services& s, const Game& game)
 {
-    if (const RunnerSpec& runner = s.emulator.runnerFor(game); !runner.speaksCoreProtocol()) {
-        // a runner with its own pre-cache: offered until one has finished for this game with it, so a
-        // first run does not stall on every shader it meets
-        if (!runner.supportsPrecache())
-            return false;
-        const QList<WarmupRun> runs = s.settings.recentWarmups();
-        return std::none_of(runs.cbegin(), runs.cend(), [&](const WarmupRun& r) {
-            return r.titleId == game.titleId() && r.runnerId == runner.id
-                && (r.result == WarmupRun::Result::Finished || r.result == WarmupRun::Result::NothingToBuild);
-        });
-    }
+    if (!s.emulator.runnerFor(game).speaksCoreProtocol())
+        return false; // these runners build what they miss while playing: a warm-up is optional
     switch (shownShaderState(s.settings, game.titleId(), s.settings.recentWarmups(), s.shaderCache.snapshot())) {
     case TitleShaderState::NeverWarmed:
     case TitleShaderState::LastRunIncomplete:

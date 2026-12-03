@@ -878,8 +878,8 @@ void GameDetailsPage::refresh()
             // the runner declares no shader pre-cache: say so in the summary badge and in the cache
             // card's State row rather than leaving unexplained gaps where XSEmu Core shows its own
             // warm-up state
-            stateText = QStringLiteral("Precaching unsupported");
-            cacheState = QStringLiteral("Precaching unsupported");
+            stateText = QStringLiteral("No warm-up needed");
+            cacheState = QStringLiteral("Built automatically");
             tone = Theme::Tone::Neutral;
             cacheRole = Theme::Role::Text3;
         } else if (pre && pre->result == WarmupRun::Result::Finished && pre->total > 0) {
@@ -891,8 +891,8 @@ void GameDetailsPage::refresh()
             stateDetail = QStringLiteral("%1 warm-up failed").arg(runner.name);
             tone = Theme::Tone::Danger;
         } else {
-            stateText = QStringLiteral("Not warmed up");
-            stateDetail = QStringLiteral("%1 keeps its own cache; run Warm up to build it.").arg(runner.name);
+            stateText = QStringLiteral("Warm-up optional");
+            stateDetail = QStringLiteral("%1 builds shaders while you play. Warming up first is optional.").arg(runner.name);
             tone = Theme::Tone::Neutral;
         }
     }
